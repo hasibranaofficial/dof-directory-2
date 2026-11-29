@@ -178,12 +178,14 @@ function item(x, showOffice){
     ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${SUPABASE_URL}/storage/v1/object/public/photos/${esc(x.photo_path)}">`
     : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
   const web = ex.web ? (/^(https?:\/\/|www\.)/i.test(ex.web) ? `<a href="${esc(/^www\./i.test(ex.web) ? "https://" + ex.web : ex.web)}" target="_blank" rel="noopener">${esc(ex.web)}</a>` : esc(ex.web)) : "";
+  const staff = x.category === "staff";
   const rows = [
-    ["পরিচিতি নং", x.cadre_id ? esc(bnDig(x.cadre_id)) : dash],
-    ["বিসিএস ব্যাচ", x.bcs_batch ? esc(x.bcs_batch) : dash],
+    showOffice && staff && ["পদের ধরন", "কর্মচারী"],
+    !staff && ["পরিচিতি নং", x.cadre_id ? esc(bnDig(x.cadre_id)) : dash],
+    !staff && ["বিসিএস ব্যাচ", x.bcs_batch ? esc(x.bcs_batch) : dash],
     ["মোবাইল", x.phone ? `<a href="tel:${esc(en(x.phone))}">${esc(x.phone)}</a>${waLink(x.phone) ? `<a class="wai" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}` : dash],
     ["ই-মেইল", x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : dash],
-    ["যোগদানের তারিখ", x.join_date ? esc(x.join_date) : dash],
+    !staff && ["যোগদানের তারিখ", x.join_date ? esc(x.join_date) : dash],
     ex.room && ["কক্ষ নং", esc(ex.room)],
     web && ["ওয়েব পোর্টাল", web],
     ...Object.keys(EXTRA_LABELS).filter(k => ex[k]).map(k => [EXTRA_LABELS[k], esc(ex[k])]),
@@ -198,13 +200,13 @@ function item(x, showOffice){
     <div class="more"><div class="m">${rows}</div></div></article>`;
 }
 
-function start(mode){ st = {mode, offset:0, total:0, busy:false, done:false, token:st.token + 1}; $("list").innerHTML = ""; if ($("count")) $("count").textContent = "লোড হচ্ছে…"; fetchMore(); }
+function start(mode){ st = {mode, offset:0, total:0, busy:false, done:false, token:st.token + 1, lastCat:null}; $("list").innerHTML = ""; if ($("count")) $("count").textContent = "লোড হচ্ছে…"; fetchMore(); }
 function stopList(){ st.token++; st.done = true; }
 
 async function fetchMore(){
   if (st.busy || st.done) return;
   st.busy = true; const my = st.token, m = st.mode;
-  const p = new URLSearchParams({select:"name,name_en,branch,designation,phone,email,photo_path,join_date,cadre_id,bcs_batch,extra,offices(name)", active:"eq.true", order:"pos.nullslast,id"});
+  const p = new URLSearchParams({select:"name,name_en,branch,category,designation,phone,email,photo_path,join_date,cadre_id,bcs_batch,extra,offices(name)", active:"eq.true", order:"category.asc,pos.nullslast,id"});
   if (m.office) p.set("office_id", "eq." + m.office);
   if (m.q){
     const terms = m.q.replace(/[*,()%]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6);
@@ -219,7 +221,8 @@ async function fetchMore(){
     const rows = await r.json();
     $("list").insertAdjacentHTML("beforeend", rows.map(x => {
       let hd = "";
-      if (m.office && x.branch && x.branch !== st.lastBranch) { st.lastBranch = x.branch; hd = `<h3 class="br">${esc(x.branch)}</h3>`; }
+      if (m.office && x.category === "staff" && st.lastCat !== "staff") { st.lastCat = "staff"; st.lastBranch = null; hd = `<h3 class="br">কর্মচারীবৃন্দ</h3>`; }
+      if (m.office && x.branch && x.branch !== st.lastBranch) { st.lastBranch = x.branch; hd += `<h3 class="br">${esc(x.branch)}</h3>`; }
       return hd + item(x, !!m.q);
     }).join(""));
     st.offset += rows.length; st.done = st.offset >= st.total || !rows.length;

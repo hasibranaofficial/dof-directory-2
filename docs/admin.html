@@ -308,7 +308,7 @@ async function renderOfficers() {
   const my = ++reqN, q = $("#oq").value.trim().replace(/[,()*%]/g, " ").trim(), L = $("#olist");
   if (!selOffice && !q) { L.innerHTML = `<div class="hint">উপরে দপ্তর বেছে নিন, অথবা নাম লিখে খুঁজুন।</div>`; return; }
   L.innerHTML = `<div class="hint">লোড হচ্ছে…</div>`;
-  let qb = sb.from("officers").select("*").order("office_id").order("pos", { ascending: true, nullsFirst: false }).order("id").limit(300);
+  let qb = sb.from("officers").select("*").order("office_id").order("category", { ascending: true }).order("pos", { ascending: true, nullsFirst: false }).order("id").limit(300);
   if (selOffice) qb = qb.eq("office_id", selOffice.id);
   if (!$("#inact").checked) qb = qb.eq("active", true);
   if (q) qb = qb.or(`name.ilike.%${q}%,name_en.ilike.%${q}%,designation.ilike.%${q}%,phone.ilike.%${q}%`);
@@ -325,7 +325,7 @@ async function renderOfficers() {
       <div class="nm">${esc(o.name)}</div>
       <div class="ds">${esc(o.designation || "")}${o.phone ? " · " + esc(o.phone) + waIcon(o.phone) : ""}</div>
       ${selOffice ? "" : `<div class="of">${esc(officeMap[o.office_id]?.name || "")}</div>`}
-      <div class="badges">${o.locked ? `<span class="b lock">🔒 ম্যানুয়াল</span>` : ""}${o.active ? "" : `<span class="b off_">সরানো</span>`}</div>
+      <div class="badges">${o.category === "staff" ? `<span class="b src">কর্মচারী</span>` : ""}${o.locked ? `<span class="b lock">🔒 ম্যানুয়াল</span>` : ""}${o.active ? "" : `<span class="b off_">সরানো</span>`}</div>
       <div class="acts">
         <button class="btn sm" data-a="edit">সম্পাদনা</button>
         ${o.active ? `<button class="btn sm" data-a="move">বদলি</button><button class="btn sm dng" data-a="rm">সরান</button>`
@@ -357,6 +357,7 @@ function openForm(o, office) {
   const cur = o?.photo_path ? `${SUPABASE_URL}/storage/v1/object/public/photos/${esc(o.photo_path)}` : "";
   const m = openModal(`<h3>${isNew ? "নতুন কর্মকর্তা" : "কর্মকর্তা সম্পাদনা"}</h3>
     <div class="mute" style="font-size:14px">দপ্তর: ${esc(office?.name || "")}</div>
+    <label>ধরন</label><select id="f_cat"><option value="officer"${o?.category === "staff" ? "" : " selected"}>কর্মকর্তা</option><option value="staff"${o?.category === "staff" ? " selected" : ""}>কর্মচারী</option></select>
     <label>নাম (বাংলা) *</label><input id="f_name" value="${v("name")}">
     <label>নাম (ইংরেজি)</label><input id="f_name_en" value="${v("name_en")}">
     <label>পদবি</label><input id="f_des" value="${v("designation")}">
@@ -394,7 +395,8 @@ function openForm(o, office) {
     const name = g("f_name"); if (!name) return toast("নাম আবশ্যক");
     const btn = $m("#f_ok"); btn.disabled = true; btn.textContent = "সংরক্ষণ হচ্ছে…";
     try {
-      const p = { name, name_en: g("f_name_en"), designation: g("f_des"), phone: g("f_phone"), email: g("f_email"),
+      const cat = $m("#f_cat").value === "staff" ? "staff" : "officer";
+      const p = { category: cat, name, name_en: g("f_name_en"), designation: g("f_des"), phone: g("f_phone"), email: g("f_email"),
         bcs_batch: g("f_bcs"), cadre_id: (g("f_cadre") === null ? null : enDig(g("f_cadre"))), join_date: g("f_join"), branch: g("f_branch") };
       const pv = g("f_pos"); p.pos = pv === null ? null : (parseInt(pv, 10) || null);
       if (blob) {
@@ -406,7 +408,7 @@ function openForm(o, office) {
       let err;
       if (isNew) {
         if (p.pos === null) {
-          const r = await sb.from("officers").select("pos").eq("office_id", office.id).order("pos", { ascending: false, nullsFirst: false }).limit(1);
+          const r = await sb.from("officers").select("pos").eq("office_id", office.id).eq("category", cat).order("pos", { ascending: false, nullsFirst: false }).limit(1);
           p.pos = ((r.data && r.data[0] && r.data[0].pos) || 0) + 1;
         }
         err = (await sb.from("officers").insert({ ...p, office_id: office.id, key: "manual-" + Date.now(), active: true })).error;
@@ -460,9 +462,9 @@ $("#tgo").onclick = async () => {
 /* ---------- সাম্প্রতিক পরিবর্তন ---------- */
 const ACT = { admin_add: "নতুন যোগ করা হয়েছে", admin_edit: "তথ্য সম্পাদনা", admin_remove: "তালিকা থেকে সরানো হয়েছে",
   admin_restore: "পুনরুদ্ধার করা হয়েছে", admin_delete: "স্থায়ীভাবে মুছে ফেলা হয়েছে", admin_transfer: "বদলি",
-  add: "সোর্সে নতুন কর্মকর্তা পাওয়া গেছে", update: "সোর্সে তথ্য বদলেছে" };
+  add: "সোর্সে নতুন কর্মকর্তা পাওয়া গেছে", update: "সোর্সে তথ্য বদলেছে", deactivate: "সোর্সে না পাওয়ায় তালিকা থেকে সরানো হয়েছে" };
 const FLD = { name: "নাম", name_en: "ইংরেজি নাম", designation: "পদবি", phone: "মোবাইল", email: "ইমেইল", photo_url: "ছবি", photo_path: "ছবির পাথ",
-  bcs_batch: "বিসিএস ব্যাচ", cadre_id: "পরিচিতি নং", join_date: "যোগদান", branch: "শাখা", pos: "ক্রম", active: "সক্রিয়", extra: "অতিরিক্ত তথ্য", office_id: "দপ্তর" };
+  bcs_batch: "বিসিএস ব্যাচ", cadre_id: "পরিচিতি নং", join_date: "যোগদান", branch: "শাখা", pos: "ক্রম", active: "সক্রিয়", category: "ধরন", extra: "অতিরিক্ত তথ্য", office_id: "দপ্তর" };
 let logFilter = "all", logOff = 0; const PAGE = 40;
 $("#chips").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -493,7 +495,7 @@ async function loadLog(reset) {
     const office = l.action === "admin_transfer" ? "" : (officeMap[l.office_id]?.name || "");
     return `<div class="card"><div class="top"><span class="b ${mine ? "me" : "src"}">${mine ? "আমার সাইট" : "সোর্স"}</span>
       ${mine && d.by ? `<span class="mute" style="font-size:12px">${esc(d.by)}</span>` : ""}<span class="tm">${esc(when(l.at))}</span></div>
-      <div class="what"><b>${esc(d.name || l.officer_key || "")}</b> — ${esc(ACT[l.action] || l.action)}</div>
+      <div class="what"><b>${esc(d.name || l.officer_key || "")}</b>${d.category === "staff" ? " <span class=\"b src\">কর্মচারী</span>" : ""} — ${esc((ACT[l.action] || l.action).replace(d.category === "staff" ? "কর্মকর্তা" : "\u0000", "কর্মচারী"))}</div>
       ${office ? `<div class="mute" style="font-size:13px">${esc(office)}</div>` : ""}${body}</div>`;
   }).join("");
   if (reset) L.innerHTML = html || `<div class="hint">কোনো পরিবর্তন নেই।</div>`; else L.insertAdjacentHTML("beforeend", html);
