@@ -56,6 +56,11 @@ input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);ou
 .o{color:var(--mute);font-size:13px;margin-top:6px}
 .call{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accbg);display:grid;place-items:center}
 .call svg{width:20px;height:20px;stroke:var(--acc)}
+.wa{flex:none;width:44px;height:44px;border-radius:50%;background:#e3f6ea;display:grid;place-items:center}
+.wa svg{width:22px;height:22px;fill:#1faa53}
+.wai{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e3f6ea;vertical-align:middle;margin-left:8px}
+.wai svg{width:13px;height:13px;fill:#1faa53}
+@media(prefers-color-scheme:dark){.wa,.wai{background:#143324}.wa svg,.wai svg{fill:#4ade80}}
 .msg{padding:48px 0;text-align:center;color:var(--mute)}
 #end{height:1px}
 footer{padding:24px 0 36px;text-align:center;color:var(--mute);font-size:12px}
@@ -92,6 +97,15 @@ const CALL = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linec
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const en = s => String(s).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/[^\d+]/g, "");
+const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
+// প্রথম বৈধ মোবাইল নম্বর থেকে হোয়াটসঅ্যাপ লিংক (বাংলাদেশি নম্বর ০১X… → 8801X…)
+function waLink(phone){
+  const t = String(phone || "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/(\d)[\s-]+(?=\d)/g, "$1");
+  let m = t.match(/(?:\+?88)?(01[3-9]\d{8})/);
+  if (m) return "https://wa.me/88" + m[1];
+  m = t.match(/\+(\d{8,15})/);
+  return m ? "https://wa.me/" + m[1] : "";
+}
 const bn = n => Number(n).toLocaleString("bn-BD");
 const initial = n => [...n.replace(/^(মো\.|মোঃ|ডা\.|ড\.)\s*/, "")][0] || "•";
 const cmp = (a, b) => String(a).localeCompare(String(b), "bn");
@@ -165,7 +179,7 @@ function item(x, showOffice){
   const rows = [
     ["ক্যাডার আইডি", x.cadre_id ? esc(x.cadre_id) : dash],
     ["বিসিএস ব্যাচ", x.bcs_batch ? esc(x.bcs_batch) : dash],
-    ["মোবাইল", x.phone ? `<a href="tel:${esc(en(x.phone))}">${esc(x.phone)}</a>` : dash],
+    ["মোবাইল", x.phone ? `<a href="tel:${esc(en(x.phone))}">${esc(x.phone)}</a>${waLink(x.phone) ? `<a class="wai" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}` : dash],
     ["ই-মেইল", x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : dash],
     ["যোগদানের তারিখ", x.join_date ? esc(x.join_date) : dash],
     ex.room && ["কক্ষ নং", esc(ex.room)],
@@ -177,6 +191,7 @@ function item(x, showOffice){
   ].filter(Boolean).map(r => `<b>${r[0]}</b><span>${r[1]}</span>`).join("");
   return `<article class="item"><div class="row"><button class="main" aria-expanded="false">${av}
     <span class="t"><span class="n">${esc(x.name)}</span><span class="d">${esc(tidy(x.designation))}</span></span></button>
+    ${x.phone && waLink(x.phone) ? `<a class="wa" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}
     ${x.phone ? `<a class="call" href="tel:${esc(en(x.phone))}" aria-label="কল করুন">${CALL}</a>` : ""}</div>
     <div class="more"><div class="m">${rows}</div></div></article>`;
 }
