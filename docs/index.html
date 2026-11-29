@@ -72,7 +72,7 @@ footer{padding:24px 0 36px;text-align:center;color:var(--mute);font-size:12px}
 <div class="wrap"><header><small>মৎস্য অধিদপ্তর, বাংলাদেশ</small><h1>কর্মকর্তা ও কর্মচারী নির্দেশিকা</h1></header></div>
 <div class="bar"><div class="wrap"><div class="search">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-<input id="q" type="search" placeholder="নাম, পদবি বা ক্যাডার আইডি দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off"></div></div></div>
+<input id="q" type="search" placeholder="নাম, পদবি বা পরিচিতি নং দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off"></div></div></div>
 <main class="wrap"><div id="head"></div><div id="list"></div><div id="end"></div></main>
 <footer>তথ্য সরকারি ওয়েবসাইট থেকে প্রতিদিন স্বয়ংক্রিয়ভাবে হালনাগাদ হয়</footer>
 <script src="config.js"></script>
@@ -106,6 +106,8 @@ function waLink(phone){
   m = t.match(/\+(\d{8,15})/);
   return m ? "https://wa.me/" + m[1] : "";
 }
+const bnDig = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const enDig = s => String(s).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const bn = n => Number(n).toLocaleString("bn-BD");
 const initial = n => [...n.replace(/^(মো\.|মোঃ|ডা\.|ড\.)\s*/, "")][0] || "•";
 const cmp = (a, b) => String(a).localeCompare(String(b), "bn");
@@ -177,7 +179,7 @@ function item(x, showOffice){
     : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
   const web = ex.web ? (/^(https?:\/\/|www\.)/i.test(ex.web) ? `<a href="${esc(/^www\./i.test(ex.web) ? "https://" + ex.web : ex.web)}" target="_blank" rel="noopener">${esc(ex.web)}</a>` : esc(ex.web)) : "";
   const rows = [
-    ["ক্যাডার আইডি", x.cadre_id ? esc(x.cadre_id) : dash],
+    ["পরিচিতি নং", x.cadre_id ? esc(bnDig(x.cadre_id)) : dash],
     ["বিসিএস ব্যাচ", x.bcs_batch ? esc(x.bcs_batch) : dash],
     ["মোবাইল", x.phone ? `<a href="tel:${esc(en(x.phone))}">${esc(x.phone)}</a>${waLink(x.phone) ? `<a class="wai" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}` : dash],
     ["ই-মেইল", x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : dash],
@@ -206,7 +208,7 @@ async function fetchMore(){
   if (m.office) p.set("office_id", "eq." + m.office);
   if (m.q){
     const terms = m.q.replace(/[*,()%]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6);
-    const cond = t => `or(name.ilike.*${t}*,name_en.ilike.*${t}*,designation.ilike.*${t}*,cadre_id.ilike.*${t}*)`;
+    const cond = t => `or(name.ilike.*${t}*,name_en.ilike.*${t}*,designation.ilike.*${t}*,cadre_id.ilike.*${enDig(t)}*)`;
     p.set("and", "(" + terms.map(cond).join(",") + ")");
   }
   try{

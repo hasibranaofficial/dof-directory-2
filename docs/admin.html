@@ -190,6 +190,8 @@ function waLink(phone) {
   return m ? "https://wa.me/" + m[1] : "";
 }
 const waIcon = phone => waLink(phone) ? `<a class="wai" href="${waLink(phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : "";
+const bnDig = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const enDig = s => String(s).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
 const initial = n => (String(n || "?").trim()[0] || "?");
 const debounce = (f, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 
@@ -362,7 +364,7 @@ function openForm(o, office) {
       <div><label>মোবাইল</label><input id="f_phone" value="${v("phone")}"></div>
       <div><label>ইমেইল</label><input id="f_email" type="email" value="${v("email")}"></div>
       <div><label>বিসিএস ব্যাচ</label><input id="f_bcs" value="${v("bcs_batch")}"></div>
-      <div><label>ক্যাডার আইডি</label><input id="f_cadre" value="${v("cadre_id")}"></div>
+      <div><label>পরিচিতি নং</label><input id="f_cadre" value="${esc(bnDig(o?.cadre_id ?? ""))}"></div>
       <div><label>যোগদানের তারিখ</label><input id="f_join" value="${v("join_date")}"></div>
       <div><label>শাখা</label><input id="f_branch" value="${v("branch")}"></div>
       <div><label>ক্রম (ছোট সংখ্যা আগে দেখাবে)</label><input id="f_pos" type="number" inputmode="numeric" value="${v("pos")}"></div>
@@ -393,7 +395,7 @@ function openForm(o, office) {
     const btn = $m("#f_ok"); btn.disabled = true; btn.textContent = "সংরক্ষণ হচ্ছে…";
     try {
       const p = { name, name_en: g("f_name_en"), designation: g("f_des"), phone: g("f_phone"), email: g("f_email"),
-        bcs_batch: g("f_bcs"), cadre_id: g("f_cadre"), join_date: g("f_join"), branch: g("f_branch") };
+        bcs_batch: g("f_bcs"), cadre_id: (g("f_cadre") === null ? null : enDig(g("f_cadre"))), join_date: g("f_join"), branch: g("f_branch") };
       const pv = g("f_pos"); p.pos = pv === null ? null : (parseInt(pv, 10) || null);
       if (blob) {
         const path = `officers/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -460,7 +462,7 @@ const ACT = { admin_add: "নতুন যোগ করা হয়েছে", 
   admin_restore: "পুনরুদ্ধার করা হয়েছে", admin_delete: "স্থায়ীভাবে মুছে ফেলা হয়েছে", admin_transfer: "বদলি",
   add: "সোর্সে নতুন কর্মকর্তা পাওয়া গেছে", update: "সোর্সে তথ্য বদলেছে" };
 const FLD = { name: "নাম", name_en: "ইংরেজি নাম", designation: "পদবি", phone: "মোবাইল", email: "ইমেইল", photo_url: "ছবি", photo_path: "ছবির পাথ",
-  bcs_batch: "বিসিএস ব্যাচ", cadre_id: "ক্যাডার আইডি", join_date: "যোগদান", branch: "শাখা", pos: "ক্রম", active: "সক্রিয়", extra: "অতিরিক্ত তথ্য", office_id: "দপ্তর" };
+  bcs_batch: "বিসিএস ব্যাচ", cadre_id: "পরিচিতি নং", join_date: "যোগদান", branch: "শাখা", pos: "ক্রম", active: "সক্রিয়", extra: "অতিরিক্ত তথ্য", office_id: "দপ্তর" };
 let logFilter = "all", logOff = 0; const PAGE = 40;
 $("#chips").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
