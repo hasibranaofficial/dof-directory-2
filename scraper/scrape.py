@@ -13,7 +13,7 @@ urllib3.disable_warnings()
 URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
 PATH = os.environ.get("OFFICERS_PATH", "/pages/officers?page=1&page_size=250")
-STAFF_PATH = os.environ.get("STAFF_PATH", "/pages/staff-profiles?page=1&page_size=250")   # কর্মচারীর তালিকা
+STAFF_PATH = os.environ.get("STAFF_PATH", "/pages/staff-profiles?page={page}&page_size=100")   # কর্মচারীর তালিকা (সারণি; {page} বদলে যায়)
 STAFF_ON = os.environ.get("SCRAPE_STAFF", "1") != "0"        # কর্মচারীর তালিকাও আনা (বন্ধ করতে SCRAPE_STAFF=0)
 STAFF_DETAIL = os.environ.get("STAFF_DETAIL") == "1"          # কর্মচারীর 'দেখুন' পেজও আনা (ধীর; সাধারণত দরকার নেই)
 FULL_PHOTOS = os.environ.get("FULL_PHOTOS") == "1"
@@ -308,16 +308,60 @@ def sync_rows(o, rows, category):
                                    "detail": {"name": x["name"], **({"category": "staff"} if category == "staff" else {})}})
     return log
 
+def parse_table(html, base):
+    """কর্মচারী পেজের সারণি (নং | নাম | পদবি | শাখা | ইমেইল | মোবাইল | ছবি | কার্যকলাপ) থেকে সারি পড়ে।
+    কলাম চেনা হয় শিরোনাম (th) দেখে, তাই ক্রম বদলালেও চলে।"""
+    s = BeautifulSoup(html, "html.parser")
+    out = []
+    for tbl in s.find_all("table"):
+        ths = [clean(c.get_text(" ")) for c in tbl.find_all("th")]
+        idx = {}
+        for i, t in enumerate(ths):
+            if t == "নাম" or t.startswith("নাম (বাংলা") or t.startswith("নাম(বাংলা"): idx["name"] = i
+            elif "ইংরেজি" in t: idx["name_en"] = i
+            elif "পদবি" in t or "পদবী" in t: idx["designation"] = i
+            elif "ইমেইল" in t or "ই-মেইল" in t: idx["email"] = i
+            elif "মোবাইল" in t: idx["phone"] = i
+            elif "ছবি" in t: idx["photo"] = i
+            elif "কার্যকলাপ" in t or "বিস্তারিত" in t: idx["act"] = i
+        if len(ths) < 3 or "name" not in idx or ("designation" not in idx and "phone" not in idx): continue   # কার্ড-কাঠামোর পেজ ধরা হবে না
+        need = max(idx.values())
+        for tr in tbl.find_all("tr"):
+            tds = tr.find_all("td", recursive=False)
+            if len(tds) <= need: continue
+            name = clean(tds[idx["name"]].get_text(" "))
+            if not name: continue
+            img = tds[idx["photo"]].find("img") if "photo" in idx else None
+            row = blank(name, urljoin(base + "/", img["src"]) if img is not None and img.get("src") else None)
+            for f in ("designation", "phone", "name_en"):
+                if f in idx: row[f] = clean(tds[idx[f]].get_text(" ")) or None
+            if "email" in idx: row["email"] = clean(tds[idx["email"]].get_text(" ")).replace(" ", "") or None
+            if "act" in idx:
+                a = tds[idx["act"]].find("a", href=True)
+                if a: row["_url"] = urljoin(base + "/", a["href"])
+            row["extra"] = None
+            out.append(row)
+    return out
+
 def staff_rows(o, base, officer_rows):
-    """কর্মচারীর তালিকা। পেজ না থাকলে/ফাঁকা বা অন্য কাঠামোর হলে খালি তালিকা (অফিস ব্যর্থ ধরা হয় না)।
-    শুধু নির্দিষ্ট কাঠামোর (নাম/পদবি…লেবেলযুক্ত) সারি নেওয়া হয়; কর্মকর্তার তালিকার হুবহু একই নাম-পদবি বাদ যায়
-    (যাতে পেজ না থাকলে কর্মকর্তার তালিকা পুনর্নির্দেশে এলেও কর্মচারী হিসেবে না ঢোকে)।"""
+    """কর্মচারীর পূর্ণ তালিকা (একাধিক পৃষ্ঠা হলে সব)। পেজ না থাকলে/ফাঁকা হলে খালি তালিকা — অফিস ব্যর্থ ধরা হয় না।
+    কর্মকর্তার তালিকার হুবহু একই নাম-পদবি বাদ যায় (পেজ না থাকলে কর্মকর্তার তালিকায় ঘুরে এলে কর্মচারী হিসেবে ঢুকবে না)।"""
+    rows, seen = [], set()
     try:
-        r = get(base + STAFF_PATH, timeout=45)
-        if not r.ok: return []
-        rows = parse_labeled(BeautifulSoup(r.text, "html.parser"), base)
+        for page in range(1, 31):
+            r = get(base + STAFF_PATH.replace("{page}", str(page)), timeout=45)
+            if not r.ok: break
+            got = parse_table(r.text, base)
+            new = []
+            for x in got:
+                sig = (x["name"], x["designation"], x["phone"])
+                if sig not in seen: seen.add(sig); new.append(x)
+            rows += new
+            m = re.search(r"মোট\s*([০-৯0-9]+)\s*এন্ট্রি", r.text)
+            total = int(re.sub(r"[০-৯]", lambda d: "০১২৩৪৫৬৭৮৯".index(d.group()).__str__(), m.group(1))) if m else None
+            if not new or (total is not None and len(rows) >= total): break
     except Exception as e:
-        print("কর্মচারী পেজ ব্যর্থ", o["name"], str(e)[:80]); return []
+        print("কর্মচারী পেজ ব্যর্থ", o["name"], str(e)[:80])
     off = {key_of(x["name"], x["designation"]) for x in officer_rows}
     return [x for x in rows if key_of(x["name"], x["designation"]) not in off]
 
