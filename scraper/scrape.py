@@ -13,6 +13,9 @@ urllib3.disable_warnings()
 URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
 PATH = os.environ.get("OFFICERS_PATH", "/pages/officers?page=1&page_size=250")
+STAFF_PATH = os.environ.get("STAFF_PATH", "/pages/staff-profiles?page=1&page_size=250")   # কর্মচারীর তালিকা
+STAFF_ON = os.environ.get("SCRAPE_STAFF", "1") != "0"        # কর্মচারীর তালিকাও আনা (বন্ধ করতে SCRAPE_STAFF=0)
+STAFF_DETAIL = os.environ.get("STAFF_DETAIL") == "1"          # কর্মচারীর 'দেখুন' পেজও আনা (ধীর; সাধারণত দরকার নেই)
 FULL_PHOTOS = os.environ.get("FULL_PHOTOS") == "1"
 REFETCH = os.environ.get("REFETCH_DETAIL") == "1"      # সব 'দেখুন' পেজ জোর করে আবার আনতে
 DISCOVER = os.environ.get("DISCOVER_OFFICES", "1") != "0"  # জেলা-উপজেলা অফিস খুঁজে যোগ করা
@@ -98,7 +101,7 @@ def parse_labeled(s, base):
     for el in s.find_all(["img", "tr", "a", "h2", "h3", "h4", "h5"]):
         if el.name in ("h2", "h3", "h4", "h5"):
             t = clean(el.get_text(" "))
-            if t == "কর্মকর্তাবৃন্দ": started = True
+            if t == "কর্মকর্তাবৃন্দ" or "কর্মচারী" in t: started = True
             elif started and t and not t.startswith("(") and len(t) <= 80: branch = t
             continue
         if el.name == "img":
@@ -106,7 +109,7 @@ def parse_labeled(s, base):
         if el.name == "a":
             href = el.get("href") or ""
             if cur is not None and not cur["_url"] and not href.startswith(("mailto:", "tel:", "#")) \
-               and (re.search(r"/officers/[^?#/]+", href) or "দেখুন" in el.get_text()):
+               and (re.search(r"/(?:officers|staff-profiles)/[^?#/]+", href) or "দেখুন" in el.get_text()):
                 cur["_url"] = urljoin(base + "/", href)
             continue
         cells = el.find_all(["th", "td"], recursive=False)
@@ -162,7 +165,7 @@ def parse(html, base):
         o["phone"] = clean(pm.group()) if pm else None
         o["email"] = em.group() if em else None
         o["extra"] = None
-        a = el.find("a", href=re.compile(r"/officers/[^?#/]+"))
+        a = el.find("a", href=re.compile(r"/(?:officers|staff-profiles)/[^?#/]+"))
         if a: o["_url"] = urljoin(base + "/", a["href"])
         out.append(o)
     return out
@@ -229,7 +232,9 @@ def fill_detail(row):
     except Exception as e:
         print("দেখুন পেজ ব্যর্থ", row.get("_url"), str(e)[:100])
 
-def key_of(name, desig): return hashlib.sha1(clean(f"{name}|{desig or ''}").encode()).hexdigest()[:16]
+def key_of(name, desig, category="officer"):
+    """কর্মকর্তার কী আগের মতোই; কর্মচারীর কী-তে '|staff' যোগ হয় যাতে একই নাম-পদবির কর্মকর্তার সঙ্গে না মেশে।"""
+    return hashlib.sha1(clean(f"{name}|{desig or ''}" + ("|staff" if category == "staff" else "")).encode()).hexdigest()[:16]
 
 def shrink(raw):
     """ছবি ছোট করে JPEG (কোয়ালিটি ~70) বানায়; সাধারণত ৫-১৫ কেবি হয়। ব্যর্থ হলে None।"""
@@ -257,57 +262,81 @@ def upload_photo(office_id, key, url):
     except Exception as e:
         print("ছবি ব্যর্থ", url, e); return None
 
+def sync_rows(o, rows, category):
+    """একটি অফিসের একটি তালিকা (কর্মকর্তা বা কর্মচারী) ডাটাবেসে মেলায়। change_log-এর নতুন সারির তালিকা ফেরত দেয়।"""
+    old = {x["key"]: x for x in api("GET", f"officers?office_id=eq.{o['id']}&category=eq.{category}&select=*&limit=2000")}
+    todo = []
+    for i, row in enumerate(rows, 1):
+        row["pos"] = i
+        row["_k"] = key_of(row["name"], row["designation"], category); ex = old.get(row["_k"]); row["_ex"] = ex
+        row["detail_at"] = ex.get("detail_at") if ex else None
+        if ex:   # বিস্তারিত না আনলে আগের মান ধরে রাখা
+            for f in ("cadre_id", "bcs_batch", "join_date"): row[f] = ex.get(f)
+            row["extra"] = {**(ex.get("extra") or {}), **(row["extra"] or {})} or None
+        stale = REFETCH or (not ex) or (not ex.get("detail_at")) or ex["detail_at"][:19] < WEEK_AGO
+        if row["_url"] and not (ex and ex["locked"]) and stale and (category == "officer" or STAFF_DETAIL): todo.append(row)
+    if todo:
+        with ThreadPoolExecutor(3) as tp: list(tp.map(fill_detail, todo))
+    seen, upserts, log = set(), [], []
+    for row in rows:
+        k, ex = row["_k"], row["_ex"]; seen.add(k)
+        if ex and ex["locked"]: continue
+        changed = (not ex) or (not ex["active"]) or any(ex.get(f) != row[f] for f in FIELDS)
+        moved = bool(ex) and ex.get("pos") != row["pos"]
+        fetched = row in todo and row["detail_at"] != (ex or {}).get("detail_at")
+        if not changed and not moved and not fetched and not (FULL_PHOTOS and row["photo_url"]): continue
+        photo_path = ex["photo_path"] if ex else None
+        if row["photo_url"] and (not ex or ex["photo_url"] != row["photo_url"] or not photo_path or FULL_PHOTOS):
+            photo_path = upload_photo(o["id"], k, row["photo_url"]) or photo_path
+        upserts.append({**{f: row[f] for f in FIELDS}, "detail_at": row["detail_at"],
+                        "office_id": o["id"], "key": k, "photo_path": photo_path, "pos": row["pos"],
+                        "category": category, "active": True, "missed_runs": 0})
+        if changed:
+            log.append({"office_id": o["id"], "officer_key": k, "action": "update" if ex else "add",
+                        "detail": {**{f: row[f] for f in FIELDS}, **({"category": "staff"} if category == "staff" else {})}})
+    upserts = list({u["key"]: u for u in upserts}.values())
+    if upserts:
+        api("POST", "officers?on_conflict=office_id,key", json=upserts,
+            headers={"Prefer": "resolution=merge-duplicates"})
+    # বাদ পড়া: টানা ৩ দিন না পেলে নিষ্ক্রিয়; অর্ধেকের বেশি একসাথে হারালে কিছুই করা হয় না
+    gone = [x for k, x in old.items() if k not in seen and x["active"] and not x["locked"]]
+    if len(gone) <= max(2, len(old) // 2):
+        for x in gone:
+            m = x["missed_runs"] + 1
+            api("PATCH", f"officers?id=eq.{x['id']}", json={"missed_runs": m, "active": m < 3})
+            if m >= 3: log.append({"office_id": o["id"], "officer_key": x["key"], "action": "deactivate",
+                                   "detail": {"name": x["name"], **({"category": "staff"} if category == "staff" else {})}})
+    return log
+
+def staff_rows(o, base, officer_rows):
+    """কর্মচারীর তালিকা। পেজ না থাকলে/ফাঁকা বা অন্য কাঠামোর হলে খালি তালিকা (অফিস ব্যর্থ ধরা হয় না)।
+    শুধু নির্দিষ্ট কাঠামোর (নাম/পদবি…লেবেলযুক্ত) সারি নেওয়া হয়; কর্মকর্তার তালিকার হুবহু একই নাম-পদবি বাদ যায়
+    (যাতে পেজ না থাকলে কর্মকর্তার তালিকা পুনর্নির্দেশে এলেও কর্মচারী হিসেবে না ঢোকে)।"""
+    try:
+        r = get(base + STAFF_PATH, timeout=45)
+        if not r.ok: return []
+        rows = parse_labeled(BeautifulSoup(r.text, "html.parser"), base)
+    except Exception as e:
+        print("কর্মচারী পেজ ব্যর্থ", o["name"], str(e)[:80]); return []
+    off = {key_of(x["name"], x["designation"]) for x in officer_rows}
+    return [x for x in rows if key_of(x["name"], x["designation"]) not in off]
+
 def run_office(o):
     try:
-        r = get(o["base_url"].rstrip("/") + PATH, timeout=45)
+        base = o["base_url"].rstrip("/")
+        r = get(base + PATH, timeout=45)
         r.raise_for_status()
-        rows = parse(r.text, o["base_url"].rstrip("/"))
+        rows = parse(r.text, base)
         if not rows: raise ValueError("কোনো কর্মকর্তা পাওয়া যায়নি (পেজ কাঠামো আলাদা হতে পারে)")
-        old = {x["key"]: x for x in api("GET", f"officers?office_id=eq.{o['id']}&select=*&limit=2000")}
-        todo = []
-        for i, row in enumerate(rows, 1):
-            row["pos"] = i
-            row["_k"] = key_of(row["name"], row["designation"]); ex = old.get(row["_k"]); row["_ex"] = ex
-            row["detail_at"] = ex.get("detail_at") if ex else None
-            if ex:   # বিস্তারিত না আনলে আগের মান ধরে রাখা
-                for f in ("cadre_id", "bcs_batch", "join_date"): row[f] = ex.get(f)
-                row["extra"] = {**(ex.get("extra") or {}), **(row["extra"] or {})} or None
-            stale = REFETCH or (not ex) or (not ex.get("detail_at")) or ex["detail_at"][:19] < WEEK_AGO
-            if row["_url"] and not (ex and ex["locked"]) and stale: todo.append(row)
-        if todo:
-            with ThreadPoolExecutor(3) as tp: list(tp.map(fill_detail, todo))
-        seen, upserts, log = set(), [], []
-        for row in rows:
-            k, ex = row["_k"], row["_ex"]; seen.add(k)
-            if ex and ex["locked"]: continue
-            changed = (not ex) or (not ex["active"]) or any(ex.get(f) != row[f] for f in FIELDS)
-            moved = bool(ex) and ex.get("pos") != row["pos"]
-            fetched = row in todo and row["detail_at"] != (ex or {}).get("detail_at")
-            if not changed and not moved and not fetched and not (FULL_PHOTOS and row["photo_url"]): continue
-            photo_path = ex["photo_path"] if ex else None
-            if row["photo_url"] and (not ex or ex["photo_url"] != row["photo_url"] or not photo_path or FULL_PHOTOS):
-                photo_path = upload_photo(o["id"], k, row["photo_url"]) or photo_path
-            upserts.append({**{f: row[f] for f in FIELDS}, "detail_at": row["detail_at"],
-                            "office_id": o["id"], "key": k, "photo_path": photo_path, "pos": row["pos"],
-                            "active": True, "missed_runs": 0})
-            if changed:
-                log.append({"office_id": o["id"], "officer_key": k, "action": "update" if ex else "add",
-                            "detail": {f: row[f] for f in FIELDS}})
-        upserts = list({u["key"]: u for u in upserts}.values())
-        if upserts:
-            api("POST", "officers?on_conflict=office_id,key", json=upserts,
-                headers={"Prefer": "resolution=merge-duplicates"})
-        # বাদ পড়া কর্মকর্তা: টানা ৩ দিন না পেলে নিষ্ক্রিয়; অর্ধেকের বেশি একসাথে হারালে কিছুই করা হয় না
-        gone = [x for k, x in old.items() if k not in seen and x["active"] and not x["locked"]]
-        if len(gone) <= max(2, len(old) // 2):
-            for x in gone:
-                m = x["missed_runs"] + 1
-                api("PATCH", f"officers?id=eq.{x['id']}", json={"missed_runs": m, "active": m < 3})
-                if m >= 3: log.append({"office_id": o["id"], "officer_key": x["key"],
-                                       "action": "deactivate", "detail": {"name": x["name"]}})
+        log = sync_rows(o, rows, "officer")
+        n_staff = 0
+        if STAFF_ON:
+            srows = staff_rows(o, base, rows)
+            if srows:
+                log += sync_rows(o, srows, "staff"); n_staff = len(srows)
         if log: api("POST", "change_log", json=log)
         api("PATCH", f"offices?id=eq.{o['id']}", json={"last_ok": "now()", "last_error": None})
-        return o["name"], True, len(rows)
+        return o["name"], True, len(rows) + n_staff
     except Exception as e:
         try: api("PATCH", f"offices?id=eq.{o['id']}", json={"last_error": str(e)[:300]})
         except Exception: pass
