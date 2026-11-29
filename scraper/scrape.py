@@ -2,7 +2,7 @@
 import os, io, re, csv, hashlib, datetime, requests, urllib3
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, quote
 from bs4 import BeautifulSoup
 try:
     from PIL import Image, ImageOps
@@ -24,7 +24,7 @@ PHONE = re.compile(r"(?:\+?880|\+৮৮০|0|০)[\d০-৯\-\s]{8,}")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 FIELDS = ("name", "name_en", "designation", "phone", "email", "photo_url",
           "join_date", "cadre_id", "bcs_batch", "extra", "branch")
-PHOTO_PX = int(os.environ.get("PHOTO_PX", "240"))   # ছবির সর্বোচ্চ দৈর্ঘ্য/প্রস্থ (পিক্সেল)
+PHOTO_PX = int(os.environ.get("PHOTO_PX", "160"))   # ছবির সর্বোচ্চ দৈর্ঘ্য/প্রস্থ (পিক্সেল)
 CARD = re.compile(r"officer|member|staff|profile|card", re.I)
 NOW = datetime.datetime.now(datetime.timezone.utc)
 WEEK_AGO = (NOW - datetime.timedelta(days=7)).isoformat()[:19]
@@ -252,7 +252,7 @@ def upload_photo(office_id, key, url):
         body, ctype = (small, "image/jpeg") if small else (r.content, r.headers.get("content-type", "image/jpeg"))
         path = f"{office_id}/{key}.{'jpg' if small else ('png' if 'png' in ctype else 'jpg')}"
         u = requests.post(f"{URL}/storage/v1/object/photos/{path}", data=body, timeout=60,
-                          headers={**H, "Content-Type": ctype, "x-upsert": "true"})
+                          headers={**H, "Content-Type": ctype, "x-upsert": "true", "cache-control": "max-age=2592000"})
         u.raise_for_status(); return path
     except Exception as e:
         print("ছবি ব্যর্থ", url, e); return None
@@ -463,6 +463,70 @@ def resolve_from_menu():
     except Exception as e:
         print("মেনু থেকে ঠিকানা সংগ্রহ ব্যর্থ:", str(e)[:200])
 
+def _list_photos(prefix=""):
+    """photos bucket-এর সব ফাইল (সাবফোল্ডারসহ) ফেরত দেয়: [(পথ, তৈরি/আপডেটের সময়)]"""
+    out, off = [], 0
+    while True:
+        r = requests.post(f"{URL}/storage/v1/object/list/photos", timeout=60,
+                          headers={**H, "Content-Type": "application/json"},
+                          json={"prefix": prefix, "limit": 1000, "offset": off,
+                                "sortBy": {"column": "name", "order": "asc"}})
+        r.raise_for_status(); items = r.json()
+        for it in items:
+            if it.get("id") is None:      # ফোল্ডার
+                out += _list_photos(f"{prefix}{it['name']}/")
+            else:
+                out.append((f"{prefix}{it['name']}", it.get("updated_at") or it.get("created_at") or "", int((it.get("metadata") or {}).get("size") or 0)))
+        if len(items) < 1000: return out
+        off += 1000
+
+BIG_PHOTO = int(os.environ.get("BIG_PHOTO_BYTES", "30000"))   # এর চেয়ে বড় ছবি ছোট করা হবে (বাইট)
+
+def reshrink(path):
+    """bucket-এর বড় ছবি নামিয়ে ছোট করে একই পথে আবার তোলে (ব্যান্ডউইথ কমাতে)। ফেরত দেয় কত বাইট বাঁচল।"""
+    try:
+        r = requests.get(f"{URL}/storage/v1/object/public/photos/{quote(path)}", timeout=60); r.raise_for_status()
+        small = shrink(r.content)
+        if not small or len(small) >= len(r.content): return 0
+        u = requests.post(f"{URL}/storage/v1/object/photos/{quote(path)}", data=small, timeout=60,
+                          headers={**H, "Content-Type": "image/jpeg", "x-upsert": "true", "cache-control": "max-age=2592000"})
+        u.raise_for_status(); return len(r.content) - len(small)
+    except Exception as e:
+        print("ছবি ছোট করা ব্যর্থ", path, str(e)[:80]); return 0
+
+def shrink_big_photos(files, used):
+    big = [p for p, _, sz in files if p in used and sz > BIG_PHOTO][:int(os.environ.get("RESHRINK_MAX", "700"))]
+    if not big: return
+    with ThreadPoolExecutor(4) as ex: saved = sum(ex.map(reshrink, big))
+    print(f"বড় ছবি ছোট করা: {len(big)}টি, প্রায় {saved // 1024} KB সাশ্রয়")
+
+def cleanup_photos():
+    """কোনো কর্মকর্তার সঙ্গে যুক্ত নয় এমন (ডুপ্লিকেট/পুরোনো) ছবি bucket থেকে মুছে ফেলে।
+    নিরাপত্তা: ২ ঘণ্টার কম পুরোনো ফাইল ছোঁয়া হয় না; কর্মকর্তার তালিকা আনতে ব্যর্থ হলে বা ৮০%-এর বেশি মুছতে হলে কিছুই করা হয় না।"""
+    if os.environ.get("CLEANUP_PHOTOS", "1") == "0": return
+    try:
+        used, off = set(), 0
+        while True:   # সক্রিয়-নিষ্ক্রিয় সব কর্মকর্তার ব্যবহৃত ছবি
+            rows = api("GET", f"officers?select=photo_path&photo_path=not.is.null&order=id&limit=1000&offset={off}")
+            used.update(r["photo_path"] for r in rows)
+            if len(rows) < 1000: break
+            off += 1000
+        files = _list_photos()
+        if not used or not files: print("ছবি পরিষ্কার: তালিকা খালি, বাদ"); return
+        limit = (NOW - datetime.timedelta(hours=2)).isoformat()[:19]
+        extra = [p for p, t, _ in files if p not in used and (t[:19] < limit if t else False)]
+        if len(extra) > 0.8 * len(files): print(f"ছবি পরিষ্কার: {len(extra)}/{len(files)} মুছতে হচ্ছে — অস্বাভাবিক, বাদ"); return
+        done = 0
+        for i in range(0, len(extra), 100):
+            r = requests.delete(f"{URL}/storage/v1/object/photos", timeout=120,
+                                headers={**H, "Content-Type": "application/json"}, json={"prefixes": extra[i:i+100]})
+            if r.ok: done += len(extra[i:i+100])
+            else: print("ছবি মোছা ব্যর্থ", r.status_code, r.text[:200])
+        print(f"ছবি পরিষ্কার: bucket-এ {len(files)}, ব্যবহৃত {len(used)}, অপ্রয়োজনীয় মোছা হলো {done}")
+        shrink_big_photos(files, used)
+    except Exception as e:
+        print("ছবি পরিষ্কার ব্যর্থ:", str(e)[:200])
+
 if __name__ == "__main__":
     sync_sites()
     if DISCOVER: discover_offices()
@@ -473,4 +537,5 @@ if __name__ == "__main__":
     bad = [r for r in res if not r[1]]
     print(f"মোট {len(res)}, সফল {len(res)-len(bad)}, ব্যর্থ {len(bad)}")
     for n, _, e in bad[:50]: print("ব্যর্থ:", n, "-", e)
+    cleanup_photos()
     if UNKNOWN_LABELS: print("'দেখুন' পেজের অচেনা লেবেল (শীর্ষ ৪০):", UNKNOWN_LABELS.most_common(40))
