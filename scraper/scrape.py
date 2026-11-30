@@ -1,5 +1,9 @@
 """প্রতিদিন সব অফিসের কর্মকর্তা-কর্মচারীর তালিকা সংগ্রহ ও আপডেট (প্রতিজনের 'দেখুন' পেজসহ)।"""
 import os, io, re, csv, hashlib, datetime, requests, urllib3
+try:
+    from curl_cffi import requests as cffi_requests   # আসল Chrome-এর TLS পরিচয় নকল করতে পারে
+except Exception:                                      # ইনস্টল না থাকলে আগের মতোই চলবে
+    cffi_requests = None
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin, urlparse, quote
@@ -45,6 +49,12 @@ def get(url, **kw):
             return requests.get(url, headers=h, verify=False, **k)
     r = one(UA, **kw)
     if r.status_code in (403, 406): r = one(BROWSER_UA, **kw)
+    if r.status_code in (403, 406, 429) and cffi_requests:
+        # 'বট শনাক্ত' ঠেকানো সাইটের জন্য: আসল Chrome ব্রাউজারের মতো পরিচয়ে আবার চেষ্টা
+        try:
+            r2 = cffi_requests.get(url, impersonate="chrome", timeout=kw.get("timeout", 45))
+            if r2.status_code < 400: return r2
+        except Exception: pass
     return r
 
 def api(method, path, **kw):
