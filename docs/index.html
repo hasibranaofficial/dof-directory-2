@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6e6e">
-<title>মৎস্য অধিদপ্তর – কর্মকর্তা ও কর্মচারী নির্দেশিকা</title>
+<title>মৎস্য অধিদপ্তর, বাংলাদেশ – কর্মকর্তা ও কর্মচারী ডেটাবেস</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;700&display=swap" rel="stylesheet">
@@ -16,8 +16,8 @@ html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "Noto Sans Bengali",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 .wrap{max-width:720px;margin:0 auto;padding:0 18px}
 header{padding:calc(26px + env(safe-area-inset-top)) 0 14px}
-header small{display:block;color:var(--acc);font-weight:500;font-size:14px}
-header h1{margin:2px 0 0;font-size:26px;line-height:1.25;font-weight:700}
+header small{display:block;margin-top:3px;color:var(--acc);font-weight:500;font-size:15px}
+header h1{margin:0;font-size:29px;line-height:1.25;font-weight:700}
 .bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0 12px;border-bottom:1px solid var(--line)}
 .search{position:relative}
 .search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;stroke:var(--mute)}
@@ -64,6 +64,7 @@ input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);ou
 .msg{padding:48px 0;text-align:center;color:var(--mute)}
 #end{height:1px}
 footer{padding:24px 0 36px;text-align:center;color:var(--mute);font-size:12px}
+footer small{display:block;margin-top:4px;font-size:11px;opacity:.9}
 .br{margin:18px 2px 6px;font-size:15px;color:var(--acc)}
 .ourl{display:block;margin:-4px 0 8px;font-size:13px;color:var(--acc);word-break:break-all}
 .search input{padding-right:92px}
@@ -91,16 +92,15 @@ a.main{text-decoration:none}
 </style>
 </head>
 <body>
-<div class="wrap"><header><small>মৎস্য অধিদপ্তর, বাংলাদেশ</small><h1>কর্মকর্তা ও কর্মচারী নির্দেশিকা</h1></header></div>
+<div class="wrap"><header><h1>মৎস্য অধিদপ্তর, বাংলাদেশ</h1><small>কর্মকর্তা ও কর্মচারী ডেটাবেস</small></header></div>
 <div class="bar"><div class="wrap"><form class="search" id="sf" role="search" autocomplete="off">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-<input id="q" type="search" placeholder="নাম, পদবি, দপ্তর বা মোবাইল নম্বর দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
+<input id="q" type="search" placeholder="নাম, পদবী, আইডি নং, মোবাইল নং দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
 <button type="button" class="sclear" id="sclear" aria-label="মুছুন" hidden>×</button>
 <button type="submit" class="sgo" aria-label="সার্চ করুন" title="সার্চ করুন"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-<div class="sug" id="sug" role="listbox" hidden></div></form>
-<div class="hint">কমপক্ষে ২টি অক্ষর লিখলে সাজেশন দেখাবে · বাংলা বা ইংরেজি (Rahman, Hasib) দুভাবেই খুঁজতে পারবেন</div></div></div>
+<div class="sug" id="sug" role="listbox" hidden></div></form></div></div>
 <main class="wrap"><div id="head"></div><div id="list"></div><div id="end"></div></main>
-<footer>তথ্য সরকারি ওয়েবসাইট থেকে প্রতিদিন স্বয়ংক্রিয়ভাবে হালনাগাদ হয়</footer>
+<footer>তথ্য সরকারি ওয়েবসাইট থেকে প্রতিদিন স্বয়ংক্রিয়ভাবে হালনাগাদ হয়<small id="upd"></small></footer>
 <script src="config.js"></script>
 <script>
 const {SUPABASE_URL, ANON_KEY} = window.CONFIG || {};
@@ -144,13 +144,19 @@ const hashOf = o => "#" + Object.entries(o).filter(e => e[1] !== undefined && e[
 const params = () => new URLSearchParams(location.hash.slice(1));
 
 async function loadOffices(){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/offices?select=id,name,type,division,district,upazila,base_url&active=eq.true&limit=2000`, {headers:H});
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/offices?select=id,name,type,division,district,upazila,base_url,last_ok&active=eq.true&limit=2000`, {headers:H});
   if (!r.ok) throw 0;
   offices = await r.json();
+  const last = offices.reduce((m, o) => o.last_ok && o.last_ok > m ? o.last_ok : m, "");
+  if (last){
+    const d = new Date(last), tz = {timeZone: "Asia/Dhaka"};
+    $("upd").textContent = "সর্বশেষ আপডেট: " + d.toLocaleDateString("bn-BD", {...tz, day: "numeric", month: "long", year: "numeric"})
+      + " এ " + d.toLocaleTimeString("bn-BD", {...tz, hour: "numeric", minute: "2-digit", hour12: true});
+  }
 }
 
 function crumbs(parts){
-  return `<nav class="crumb" aria-label="পথ"><a href="#">নির্দেশিকা</a>` +
+  return `<nav class="crumb" aria-label="পথ"><a href="#">ডেটাবেস</a>` +
     parts.map(p => `<span>›</span>` + (p[1] ? `<a href="${p[1]}">${esc(p[0])}</a>` : `<span>${esc(p[0])}</span>`)).join("") + `</nav>`;
 }
 
