@@ -67,10 +67,14 @@ def api(method, path, **kw):
 def clean(t): return re.sub(r"\s+", " ", t or "").strip()
 
 def clean_batch(v):
-    """'১৭তম', '১৭ তম ব্যাচ' ইত্যাদি থেকে শুধু সংখ্যা রাখে (ছোট মানের ক্ষেত্রে)।"""
+    """'১৭তম', '১৭ তম ব্যাচ' ইত্যাদি থেকে শুধু সংখ্যা রাখে (ছোট মানের ক্ষেত্রে)।
+    সাইটে ফাঁকা ঘরে বসানো 'NaN', '০', '-' ইত্যাদি আসল ব্যাচ নয় — এগুলো ফাঁকা (None) ধরা হয়।"""
     v = clean(v)
+    if not v or v.lower() in ("nan", "null", "none", "n/a", "na", "-", "—"): return None
     m = re.search(r"[০-৯0-9]+", v)
-    return m.group() if m and len(v) <= 25 else v
+    if m and len(v) <= 25:
+        return None if int(m.group().translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))) == 0 else m.group()
+    return v
 
 def label_of(tr):
     c = tr.find(["th", "td"])
