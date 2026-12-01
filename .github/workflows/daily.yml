@@ -1,9 +1,13 @@
 name: দৈনিক আপডেট
 on:
   schedule:
-    - cron: "30 20 * * *"
-    - cron: "0 21 * * 5"
+    - cron: "30 20 * * *"   # প্রতিদিন ভোর ২:৩০ (বাংলাদেশ সময়) — সব অফিস
+    - cron: "30 2 * * *"    # সকাল ৮:৩০ — দ্বিতীয় হালকা রান: শুধু যেগুলো ব্যর্থ বা ১২ ঘণ্টার বেশি পুরোনো
+    - cron: "0 21 * * 5"    # শুক্রবার রাত — সব ছবি নতুন করে
   workflow_dispatch:
+concurrency:
+  group: scraper
+  cancel-in-progress: false   # একটি রান চলার সময় আরেকটি শুরু হলে অপেক্ষা করবে, গোলমাল হবে না
 jobs:
   scrape:
     runs-on: ubuntu-latest
@@ -18,3 +22,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           FULL_PHOTOS: ${{ github.event.schedule == '0 21 * * 5' && '1' || '0' }}
+          STALE_ONLY: ${{ github.event.schedule == '30 2 * * *' && '1' || '0' }}
