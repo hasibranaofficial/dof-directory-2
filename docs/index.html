@@ -82,6 +82,11 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .sug .d{font-size:13px}
 .sug .o{margin-top:1px}
 .sug .st{padding:14px 16px;color:var(--mute);font-size:14px}
+.upd1{font-size:12px;color:var(--mute);margin:-2px 0 8px}
+.olinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:-4px 0 8px}
+.olinks .ourl{display:inline;margin:0}
+.oloc{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--acc);text-decoration:none;font-weight:500}
+.oloc svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sug .all{display:block;padding:11px 16px;text-align:center;color:var(--acc);font-weight:500;font-size:14px;text-decoration:none;border-top:1px solid var(--line)}
 .tag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:var(--accbg);color:var(--acc);font-size:12px;font-weight:500;vertical-align:middle}
 a.main{text-decoration:none}
@@ -143,16 +148,15 @@ const hashOf = o => "#" + Object.entries(o).filter(e => e[1] !== undefined && e[
   .map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&");
 const params = () => new URLSearchParams(location.hash.slice(1));
 
+const fmtDT = iso => { const d = new Date(iso), tz = {timeZone: "Asia/Dhaka"};
+  return d.toLocaleDateString("bn-BD", {...tz, day: "numeric", month: "long", year: "numeric"}) + " এ " + d.toLocaleTimeString("bn-BD", {...tz, hour: "numeric", minute: "2-digit", hour12: true}); };
 async function loadOffices(){
   const r = await fetch(`${SUPABASE_URL}/rest/v1/offices?select=id,name,type,division,district,upazila,base_url,last_ok&active=eq.true&limit=2000`, {headers:H});
   if (!r.ok) throw 0;
   offices = await r.json();
-  const last = offices.reduce((m, o) => o.last_ok && o.last_ok > m ? o.last_ok : m, "");
-  if (last){
-    const d = new Date(last), tz = {timeZone: "Asia/Dhaka"};
-    $("upd").textContent = "সর্বশেষ আপডেট: " + d.toLocaleDateString("bn-BD", {...tz, day: "numeric", month: "long", year: "numeric"})
-      + " এ " + d.toLocaleTimeString("bn-BD", {...tz, hour: "numeric", minute: "2-digit", hour12: true});
-  }
+  const ts = offices.map(o => o.last_ok).filter(Boolean).sort();     // একটি অফিসের সাফল্যে নয়, বেশিরভাগ অফিসের তথ্য কখন আনা হয়েছে সেটাই দেখাই
+  const last = ts.length ? ts[Math.floor(ts.length * 0.2)] : "";
+  if (last) $("upd").textContent = "সর্বশেষ আপডেট: " + fmtDT(last);
 }
 
 function crumbs(parts){
@@ -184,7 +188,8 @@ function categoryView(ti, g){
   } else {
     if (f) { list = all.filter(o => key(o) === g); parts.push([g, null]); }
     html = list.sort((a,b) => (a.upazila ? 1 : 0) - (b.upazila ? 1 : 0) || cmp(a.upazila || "", b.upazila || "") || cmp(a.name, b.name))
-      .map(o => `<a class="lnk" href="${hashOf({t:ti, g, o:o.id})}"><div><b>${esc(o.name)}</b>${o.upazila ? `<small>${esc(o.upazila)}</small>` : ""}</div>${CHEV}</a>`).join("");
+      .map(o => { const upz = o.upazila && o.name.startsWith("উপজেলা মৎস্য কর্মকর্তার কার্যালয়");   // উপজেলা অফিস: তালিকায় শুধু উপজেলার নাম
+        return `<a class="lnk" href="${hashOf({t:ti, g, o:o.id})}"><div><b>${esc(upz ? o.upazila : o.name)}</b>${o.upazila && !upz ? `<small>${esc(o.upazila)}</small>` : ""}</div>${CHEV}</a>`; }).join("");
   }
   $("head").innerHTML = crumbs(parts) + `<h2 class="ttl">${esc(g || type)}</h2>`;
   $("list").innerHTML = html || '<div class="msg">এই বিভাগে এখনো কোনো দপ্তর যোগ হয়নি।</div>';
@@ -194,7 +199,9 @@ function officeView(id, ti, g, hl){
   const o = offices.find(x => x.id == id); if (!o) return home();
   const parts = [];
   if (TABS[ti]){ parts.push([TABS[ti].label, hashOf({t:ti})]); if (g) parts.push([g, hashOf({t:ti, g})]); }
-  $("head").innerHTML = crumbs(parts) + `<h2 class="ttl">${esc(o.name)}</h2>${o.base_url ? `<a class="ourl" href="${esc(o.base_url)}" target="_blank" rel="noopener">${esc(o.base_url.replace(/^https?:\/\//, ""))}</a>` : ""}<div class="count" id="count"></div>`;
+  const mapQ = [o.name, o.district && !o.name.includes(o.district) ? o.district : "", "বাংলাদেশ"].filter(Boolean).join(", ");
+  const loc = `<a class="oloc" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQ)}" target="_blank" rel="noopener" aria-label="গুগল ম্যাপে লোকেশন দেখুন"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>লোকেশন দেখুন</a>`;
+  $("head").innerHTML = crumbs(parts) + `<h2 class="ttl">${esc(o.name)}</h2><div class="olinks">${o.base_url ? `<a class="ourl" href="${esc(o.base_url)}" target="_blank" rel="noopener">${esc(o.base_url.replace(/^https?:\/\//, ""))}</a>` : ""}${loc}</div><div class="upd1">${o.last_ok ? "এই দপ্তরের তথ্য হালনাগাদ: " + fmtDT(o.last_ok) : "এই দপ্তরের তথ্য এখনো সোর্স ওয়েবসাইট থেকে আনা যায়নি"}</div><div class="count" id="count"></div>`;
   start({office:id, hl: hl || null});
 }
 
@@ -207,7 +214,7 @@ async function searchView(q){
   catch(e){ if (my === st.token) start({q}); return; }              // ইনডেক্স না পেলে আগের মতো সার্ভার-সার্চ
   if (my !== st.token) return;
   const res = searchRecs(IDX.recs, q);
-  st = {mode:{local:true}, results:res, shown:0, total:res.length, busy:false, done:false, token:st.token + 1};
+  st = {mode:{local:true}, results:res, Q:parseQuery(q), shown:0, total:res.length, busy:false, done:false, token:st.token + 1};
   if (!res.length){
     $("count").textContent = "";
     $("list").innerHTML = '<div class="msg">কোনো ফলাফল পাওয়া যায়নি।<br>নামের আরও নির্দিষ্ট অংশ বা বাংলা/ইংরেজি বানান দিয়ে চেষ্টা করুন।</div>';
@@ -218,13 +225,13 @@ async function searchView(q){
 }
 function renderMoreLocal(){
   const officeById = new Map(offices.map(o => [o.id, o])), part = st.results.slice(st.shown, st.shown + PAGE);
-  $("list").insertAdjacentHTML("beforeend", part.map(r => resultItem(r, officeById.get(r.oid))).join(""));
+  $("list").insertAdjacentHTML("beforeend", part.map(r => resultItem(r, officeById.get(r.oid), st.Q)).join(""));
   st.shown += part.length; st.done = st.shown >= st.results.length;
 }
-function resultItem(r, o){
+function resultItem(r, o, Q){
   const x = r.x;
   return `<article class="item"><div class="row"><a class="main" href="${personHref(x)}">${avatar(x)}
-    <span class="t"><span class="n">${esc(x.name)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o ? o.name : "")}</span>${x.phone ? `<span class="rph">${esc(x.phone)}</span>` : ""}</span></a>
+    <span class="t"><span class="n">${esc(x.name)}${nameId(r, Q)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o ? o.name : "")}</span>${x.phone ? `<span class="rph">${esc(x.phone)}</span>` : ""}</span></a>
     ${x.phone && waLink(x.phone) ? `<a class="wa" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}
     ${x.phone ? `<a class="call" href="tel:${esc(en(x.phone))}" aria-label="কল করুন">${CALL}</a>` : ""}</div></article>`;
 }
@@ -369,6 +376,15 @@ function numScore(r, d){
   return best;
 }
 
+/** প্রশ্নে দেওয়া সংখ্যা এই ব্যক্তির পরিচিতি নং (ক্যাডার আইডি)-এর সঙ্গে মিলেছে কি না */
+function cadHit(r, Q){
+  for (const t of Q.toks){
+    if (!t.num) continue;
+    const z = t.t.replace(/^0+/, "");
+    if (r.cad && z && (r.cad === z || (t.t.length >= 4 && r.cad.endsWith(z)))) return true;
+  }
+  return false;
+}
 /** একটি ব্যক্তির স্কোর (০ = বাদ)। allow = কতটি আবশ্যক শব্দ না মিললেও চলবে */
 function scoreRec(r, Q, allow, fz){
   let total = 0, miss = 0, inName = 0, req = 0;
@@ -453,9 +469,11 @@ function ensureIndex(){
 }
 const PHOTO = `${SUPABASE_URL}/storage/v1/object/public/photos`;
 const avatar = x => x.photo_path
-  ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${PHOTO}/${esc(x.photo_path)}">`
+  ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${esc(photoSrc(x.photo_path))}">`
   : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
 const personHref = x => hashOf({o: x.office_id, hl: x.id});
+const nameId = (r, Q) => Q && r.x.cadre_id && cadHit(r, Q) ? ` (${esc(bnDig(r.x.cadre_id))})` : "";   // আইডি দিয়ে খুঁজলে নামের পর () এ আইডি
+const photoSrc = p => /^https?:/.test(p) ? p : `${PHOTO}/${p}`;
 
 /* ---------- সার্চ বক্স: লাইভ সাজেশন ---------- */
 const qEl = $("q"), sugEl = $("sug"), clrEl = $("sclear");
@@ -468,10 +486,10 @@ async function updateSug(){
   if ([...q].length < 2){ closeSug(); return; }
   if (!IDX.recs){ openSug('<div class="st">ডেটা লোড হচ্ছে…</div>'); try{ await ensureIndex(); }catch(e){ if (my === sugSeq) openSug('<div class="st">সাজেশন আনা যায়নি। Enter চাপলে সাধারণ সার্চ হবে।</div>'); return; } }
   if (my !== sugSeq) return;
-  const all = searchRecs(IDX.recs, q), list = all.slice(0, 12), officeById = new Map(offices.map(o => [o.id, o]));
+  const all = searchRecs(IDX.recs, q), list = all.slice(0, 12), officeById = new Map(offices.map(o => [o.id, o])), Qp = parseQuery(q);
   if (!list.length){ openSug('<div class="st">কোনো মিল পাওয়া যায়নি।</div>'); return; }
   openSug(list.map((r, i) => { const x = r.x, o = officeById.get(r.oid) || {};
-    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; }).join("")
+    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; }).join("")
     + (all.length > list.length ? `<a class="all" href="${hashOf({q})}">সব ${bn(all.length)} জনের ফল দেখুন ›</a>` : ""));
 }
 qEl.addEventListener("input", () => { syncClear(); clearTimeout(sugTimer); sugTimer = setTimeout(updateSug, 130); });
@@ -503,7 +521,7 @@ document.addEventListener("click", e => { if (!e.target.closest(".search")) clos
 function item(x, showOffice){
   const ex = x.extra || {}, dash = "<i>—</i>";
   const av = x.photo_path
-    ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${SUPABASE_URL}/storage/v1/object/public/photos/${esc(x.photo_path)}">`
+    ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${esc(photoSrc(x.photo_path))}">`
     : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
   const web = ex.web ? (/^(https?:\/\/|www\.)/i.test(ex.web) ? `<a href="${esc(/^www\./i.test(ex.web) ? "https://" + ex.web : ex.web)}" target="_blank" rel="noopener">${esc(ex.web)}</a>` : esc(ex.web)) : "";
   const staff = x.category === "staff";

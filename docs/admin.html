@@ -43,7 +43,7 @@ header.top .t small{display:block;color:var(--acc);font-weight:500;font-size:13p
 header.top h1{font-size:20px;line-height:1.3}
 nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:8px 0}
 nav .row{gap:6px}
-nav button{flex:1;height:42px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:500;font-size:15px;cursor:pointer}
+nav button{flex:1;min-width:0;padding:0 4px;line-height:1.15;height:46px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:500;font-size:15px;cursor:pointer}
 nav button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 @media(prefers-color-scheme:dark){nav button.on{color:#06201f}}
 main{padding:14px 0 60px}
@@ -96,6 +96,10 @@ details summary{cursor:pointer;color:var(--acc);font-size:14px;margin-top:4px}
 details pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,monospace;margin:6px 0 0;color:var(--mute)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:10px 18px;border-radius:99px;z-index:40;font-size:15px;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 .sel{border-color:var(--acc);background:var(--accbg)}
+.steps{margin:10px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}
+.steps li{margin:3px 0}
+.imt{width:100%;border-collapse:collapse;font-size:13px}
+.imt td,.imt th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
 </style>
 </head>
 <body>
@@ -129,6 +133,7 @@ details pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospac
     <button data-tab="officers" class="on">কর্মকর্তা</button>
     <button data-tab="transfer">বদলি</button>
     <button data-tab="log">সাম্প্রতিক পরিবর্তন</button>
+    <button data-tab="import">আমদানি</button>
   </div></div></nav>
   <main class="wrap">
 
@@ -156,6 +161,27 @@ details pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospac
           <input id="tdes" type="text">
           <button class="btn pri" id="tgo" style="width:100%;margin-top:14px">৩) বদলি করুন</button>
         </div>
+      </div>
+    </section>
+
+    <section id="tab-import" hidden>
+      <div class="card">
+        <h3 style="font-size:17px">পেজ থেকে আমদানি</h3>
+        <div class="mute" style="font-size:14px">যে সাইট স্ক্র্যাপারকে ঢুকতে দেয় না (যেমন ঢাকা বিভাগ), তার পেজের সোর্স এখানে পেস্ট করলে কর্মকর্তা/কর্মচারী যোগ হবে।</div>
+        <ol class="steps">
+          <li>আপনার ব্রাউজারে পেজটি খুলুন, যেমন <b>…/pages/officers</b> বা <b>…/pages/staff-profiles</b></li>
+          <li>ঠিকানার শুরুতে <b>view-source:</b> লিখে খুলুন (কম্পিউটারে Ctrl+U)</li>
+          <li>সব নির্বাচন (Select all) করে কপি করুন, তারপর নিচে পেস্ট করুন</li>
+        </ol>
+        <label>দপ্তর</label>
+        <button class="officebtn" id="imOffice"><span>দপ্তর বেছে নিন</span><span>▾</span></button>
+        <label for="imKind">পেজের ধরন</label>
+        <select id="imKind"><option value="auto">স্বয়ংক্রিয় (সারণি হলে কর্মচারী)</option><option value="officer">কর্মকর্তার পেজ (/pages/officers)</option><option value="staff">কর্মচারীর পেজ (/pages/staff-profiles)</option></select>
+        <label for="imHtml">পেজের সোর্স (HTML)</label>
+        <textarea id="imHtml" rows="6" placeholder="এখানে পেস্ট করুন…" style="width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font:13px/1.4 ui-monospace,monospace"></textarea>
+        <button class="btn pri" id="imParse" style="width:100%;margin-top:12px">বিশ্লেষণ করুন</button>
+        <div id="imPrev" style="margin-top:12px"></div>
+        <button class="btn pri" id="imGo" style="width:100%;margin-top:10px" hidden>আমদানি করুন</button>
       </div>
     </section>
 
@@ -250,7 +276,7 @@ $("#pwBtn").onclick = () => {
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(t) {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x.dataset.tab === t));
-  ["officers", "transfer", "log"].forEach(n => $("#tab-" + n).hidden = n !== t);
+  ["officers", "transfer", "log", "import"].forEach(n => $("#tab-" + n).hidden = n !== t);
   if (t === "log") loadLog(true);
   window.scrollTo(0, 0);
 }
@@ -258,7 +284,7 @@ function showTab(t) {
 /* ---------- দপ্তর ---------- */
 let offices = [], officeMap = {};
 async function loadOffices() {
-  const { data, error } = await sb.from("offices").select("id,name,type,division,district,upazila,active").order("type").order("name").range(0, 1999);
+  const { data, error } = await sb.from("offices").select("id,name,type,division,district,upazila,active,base_url").order("type").order("name").range(0, 1999);
   if (error) { toast("দপ্তরের তালিকা আনা যায়নি"); return; }
   offices = data; officeMap = Object.fromEntries(data.map(o => [o.id, o]));
 }
@@ -319,7 +345,7 @@ async function renderOfficers() {
   if (!data.length) { L.innerHTML = `<div class="hint">কোনো কর্মকর্তা পাওয়া যায়নি।</div>`; return; }
   L.innerHTML = data.map(o => {
     const av = o.photo_path
-      ? `<img class="av" loading="lazy" alt="" src="${SUPABASE_URL}/storage/v1/object/public/photos/${esc(o.photo_path)}">`
+      ? `<img class="av" loading="lazy" alt="" src="${esc(/^https?:/.test(o.photo_path) ? o.photo_path : SUPABASE_URL + "/storage/v1/object/public/photos/" + o.photo_path)}">`
       : `<div class="av">${esc(initial(o.name))}</div>`;
     return `<div class="card off" data-id="${o.id}">${av}<div class="grow" style="min-width:0">
       <div class="nm">${esc(o.name)}</div>
@@ -501,6 +527,160 @@ async function loadLog(reset) {
   if (reset) L.innerHTML = html || `<div class="hint">কোনো পরিবর্তন নেই।</div>`; else L.insertAdjacentHTML("beforeend", html);
   logOff += data.length; $("#more").hidden = data.length < PAGE;
 }
+
+
+/* ---------- পেজ থেকে আমদানি (যে সাইট স্ক্র্যাপার ধরতে পারে না) ---------- */
+const clean = t => (t || "").replace(/\s+/g, " ").trim();
+function cleanBatch(v){
+  v = clean(v);
+  if (!v || ["nan", "null", "none", "n/a", "na", "-", "—"].includes(v.toLowerCase())) return null;
+  const m = v.match(/[০-৯0-9]+/);
+  if (m && v.length <= 25) return Number(enDig(m[0])) === 0 ? null : m[0];
+  return v;
+}
+function fieldOf(l){
+  const low = l.toLowerCase(), n = l.replace(/[\s.\-\u200c\u200d]/g, "");
+  if (l.includes("ইংরেজি") || low.startsWith("name")) return "name_en";
+  if (l === "নাম" || l.startsWith("নাম (বাংলা") || l.startsWith("নাম(বাংলা")) return "name";
+  if (l.includes("পদবি") || l.includes("পদবী")) return "designation";
+  if (l.includes("ইমেইল") || l.includes("ই-মেইল") || l.includes("ই মেইল") || low.includes("email")) return "email";
+  if (l.includes("মোবাইল")) return "phone";
+  if (l.includes("যোগদান")) return "join_date";
+  if (n.includes("ব্যাচ") || low.includes("batch")) return "bcs_batch";
+  if ((n.includes("বিসিএস") || low.includes("bcs")) && !n.includes("ক্যাডার")) return "bcs_batch";
+  if (n.includes("ক্যাডার") || low.includes("cadre")) return "cadre_id";
+  if (l === "অফিস") return "office";
+  return "x:" + l;
+}
+const blank = (name, photo) => ({name, name_en: null, designation: null, phone: null, email: null, photo_url: photo, join_date: null, cadre_id: null, bcs_batch: null, extra: {}, branch: null, _url: null});
+function parseLabeled(doc, base){
+  const out = []; let cur = null, lastImg = null, branch = null, started = false;
+  const abs = u => { try{ return new URL(u, base + "/").href; }catch(e){ return null; } };
+  const src = img => img && img.getAttribute("src") ? abs(img.getAttribute("src")) : null;
+  const labelOf = tr => { const c = [...tr.children].find(x => /^(th|td)$/i.test(x.tagName)); return c ? clean(c.textContent).replace(/[:：]+$/, "").trim() : ""; };
+  for (const el of doc.querySelectorAll("img,tr,a,h2,h3,h4,h5")){
+    const tag = el.tagName.toLowerCase();
+    if (/^h[2-5]$/.test(tag)){ const t = clean(el.textContent); if (t === "কর্মকর্তাবৃন্দ" || t.includes("কর্মচারী")) started = true; else if (started && t && !t.startsWith("(") && t.length <= 80) branch = t; continue; }
+    if (tag === "img"){ lastImg = el; continue; }
+    if (tag === "a"){
+      const href = el.getAttribute("href") || "";
+      if (cur && !cur._url && !/^(mailto:|tel:|#)/.test(href) && (/\/(?:officers|staff-profiles)\/[^?#\/]+/.test(href) || el.textContent.includes("দেখুন"))) cur._url = abs(href);
+      continue;
+    }
+    const cells = [...el.children].filter(c => /^(th|td)$/i.test(c.tagName)); if (cells.length < 2) continue;
+    const label = labelOf(el); if (!label) continue;
+    const f = fieldOf(label), val = clean(cells[1].textContent);
+    if (f === "name"){
+      let own = el.querySelector("img"); const tbl = el.closest("table");
+      if (!own && tbl){
+        if ([...tbl.querySelectorAll("tr")].filter(t => labelOf(t) === "নাম").length <= 1) own = tbl.querySelector("img");
+        if (!own && tbl.parentElement && tbl.parentElement.querySelectorAll("table").length === 1) own = tbl.parentElement.querySelector("img");
+      }
+      cur = blank(val, src(own || lastImg)); cur.branch = branch; out.push(cur); lastImg = null;
+    } else if (cur && val){
+      if (f === "email") cur.email = val.replace(/ /g, "");
+      else if (f === "bcs_batch") cur[f] = cleanBatch(val);
+      else if (["designation", "phone", "name_en", "join_date", "cadre_id"].includes(f)) cur[f] = val;
+      else if (f === "office") { /* বাদ */ }
+      else if (f.startsWith("x:")){ if (label.length <= 40) cur.extra[f.slice(2)] = val; }
+      else cur.extra[f] = val;
+    }
+  }
+  out.forEach(o => { o.extra = Object.keys(o.extra).length ? o.extra : null; });
+  return out.filter(o => o.name);
+}
+function parseStaffTable(doc, base){
+  const out = [], abs = u => { try{ return new URL(u, base + "/").href; }catch(e){ return null; } };
+  for (const tbl of doc.querySelectorAll("table")){
+    const ths = [...tbl.querySelectorAll("th")].map(c => clean(c.textContent)), idx = {};
+    ths.forEach((t, i) => {
+      if (t === "নাম" || t.startsWith("নাম (বাংলা") || t.startsWith("নাম(বাংলা")) idx.name = i;
+      else if (t.includes("ইংরেজি")) idx.name_en = i;
+      else if (t.includes("পদবি") || t.includes("পদবী")) idx.designation = i;
+      else if (t.includes("ইমেইল") || t.includes("ই-মেইল")) idx.email = i;
+      else if (t.includes("মোবাইল")) idx.phone = i;
+      else if (t.includes("ছবি")) idx.photo = i;
+      else if (t.includes("কার্যকলাপ") || t.includes("বিস্তারিত")) idx.act = i;
+    });
+    if (ths.length < 3 || idx.name == null || (idx.designation == null && idx.phone == null)) continue;
+    const need = Math.max(...Object.values(idx));
+    for (const tr of tbl.querySelectorAll("tr")){
+      const tds = [...tr.children].filter(c => c.tagName.toLowerCase() === "td"); if (tds.length <= need) continue;
+      const name = clean(tds[idx.name].textContent); if (!name) continue;
+      const img = idx.photo != null ? tds[idx.photo].querySelector("img") : null;
+      const row = blank(name, img && img.getAttribute("src") ? abs(img.getAttribute("src")) : null);
+      for (const f of ["designation", "phone", "name_en"]) if (idx[f] != null) row[f] = clean(tds[idx[f]].textContent) || null;
+      if (idx.email != null) row.email = clean(tds[idx.email].textContent).replace(/ /g, "") || null;
+      row.extra = null; out.push(row);
+    }
+  }
+  return out;
+}
+async function keyOf(name, desig, staff){
+  const base = clean(`${name}|${desig || ""}` + (staff ? "|staff" : ""));
+  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(base));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+let imOffice = null, imRows = null, imStaff = false;
+$("#imOffice").onclick = async () => { const o = await pickOffice("কোন দপ্তরের জন্য?", false); if (o){ imOffice = o; $("#imOffice").firstElementChild.textContent = o.name; } };
+$("#imParse").onclick = () => {
+  const html = $("#imHtml").value.trim(), P = $("#imPrev"); $("#imGo").hidden = true; imRows = null;
+  if (!imOffice) return toast("আগে দপ্তর বেছে নিন");
+  if (html.length < 200) return toast("পেজের সোর্স পেস্ট করুন");
+  const doc = new DOMParser().parseFromString(html, "text/html"), base = (imOffice.base_url || "https://example.org").replace(/\/+$/, "");
+  const kind = $("#imKind").value;
+  let rows = [], staff = false;
+  if (kind !== "officer"){ rows = parseStaffTable(doc, base); staff = rows.length > 0; }
+  if (!rows.length && kind !== "staff") rows = parseLabeled(doc, base);
+  if (!rows.length && kind === "staff") rows = parseStaffTable(doc, base);
+  if (!rows.length){ P.innerHTML = `<div class="hint">কাউকে পাওয়া যায়নি। পেজের সোর্স (view-source) পুরোটা কপি করেছেন কি না দেখুন, আর "পেজের ধরন" ঠিক আছে কি না।</div>`; return; }
+  imRows = rows; imStaff = kind === "staff" ? true : kind === "officer" ? false : staff;
+  P.innerHTML = `<div><b>${bn(rows.length)} জন</b> পাওয়া গেছে (${imStaff ? "কর্মচারী" : "কর্মকর্তা"}), ছবিসহ ${bn(rows.filter(r => r.photo_url).length)} জন</div>
+    <div style="overflow-x:auto;margin-top:8px"><table class="imt"><tr><th>নাম</th><th>পদবি</th><th>মোবাইল</th></tr>${rows.slice(0, 8).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.designation || "")}</td><td>${esc(r.phone || "")}</td></tr>`).join("")}</table></div>
+    ${rows.length > 8 ? `<div class="mute" style="font-size:13px;margin-top:4px">… আরও ${bn(rows.length - 8)} জন</div>` : ""}`;
+  $("#imGo").hidden = false;
+};
+const bn = n => Number(n).toLocaleString("bn-BD");
+$("#imGo").onclick = async () => {
+  if (!imRows || !imOffice) return;
+  if (!confirm(`${imOffice.name}\n${imRows.length} জন ${imStaff ? "কর্মচারী" : "কর্মকর্তা"} যোগ/হালনাগাদ হবে। চালিয়ে যাবেন?`)) return;
+  const btn = $("#imGo"); btn.disabled = true; const cat = imStaff ? "staff" : "officer";
+  try{
+    const { data: ex } = await sb.from("officers").select("key,cadre_id,bcs_batch,join_date,photo_path,extra").eq("office_id", imOffice.id).eq("category", cat).limit(2000);
+    const old = Object.fromEntries((ex || []).map(x => [x.key, x]));
+    const rows = [], seen = new Set();
+    for (const r of imRows){
+      const key = await keyOf(r.name, r.designation, imStaff); if (seen.has(key)) continue; seen.add(key);
+      const e = old[key] || {};
+      rows.push({office_id: imOffice.id, key, category: cat, name: r.name, name_en: r.name_en, designation: r.designation, phone: r.phone, email: r.email,
+        join_date: r.join_date || e.join_date || null, cadre_id: r.cadre_id || e.cadre_id || null, bcs_batch: r.bcs_batch || e.bcs_batch || null,
+        branch: r.branch, extra: r.extra || e.extra || null, photo_url: r.photo_url, photo_path: e.photo_path || null, pos: rows.length + 1, active: true, missed_runs: 0, _photo: r.photo_url});
+    }
+    let done = 0, upl = 0;
+    const work = rows.filter(r => r._photo), step = async () => {
+      while (work.length){
+        const r = work.shift(); btn.textContent = `ছবি আনা হচ্ছে… (${bn(++done)}/${bn(done + work.length)})`;
+        try{
+          const resp = await fetch(r._photo); if (!resp.ok) throw 0;
+          const blob = await compress(await resp.blob(), 160, 0.7), path = `${imOffice.id}/${r.key}.jpg`;
+          const up = await sb.storage.from("photos").upload(path, blob, {contentType: "image/jpeg", upsert: true, cacheControl: "2592000"});
+          if (up.error) throw up.error; r.photo_path = path; upl++;
+        }catch(e){ r.photo_path = r.photo_path || r._photo; }       // ছবি নামানো না গেলে সরাসরি লিংক ধরে রাখি
+      }
+    };
+    await Promise.all([step(), step(), step(), step()]);
+    rows.forEach(r => delete r._photo);
+    btn.textContent = "সংরক্ষণ হচ্ছে…";
+    for (let i = 0; i < rows.length; i += 100){
+      const { error } = await sb.from("officers").upsert(rows.slice(i, i + 100), {onConflict: "office_id,key"});
+      if (error) throw error;
+    }
+    toast(`${rows.length} জন যোগ হয়েছে (ছবি সংরক্ষিত: ${upl})`);
+    $("#imPrev").innerHTML = `<div class="card sel">✓ ${bn(rows.length)} জন সংরক্ষিত হয়েছে। "কর্মকর্তা" ট্যাবে দপ্তর বেছে দেখুন।</div>`;
+    btn.hidden = true; imRows = null;
+  }catch(e){ toast("ব্যর্থ: " + (e.message || e)); }
+  btn.disabled = false; btn.textContent = "আমদানি করুন";
+};
 
 sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") showLogin(); });
 boot();
