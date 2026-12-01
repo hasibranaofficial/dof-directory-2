@@ -1,5 +1,5 @@
 """প্রতিদিন সব অফিসের কর্মকর্তা-কর্মচারীর তালিকা সংগ্রহ ও আপডেট (প্রতিজনের 'দেখুন' পেজসহ)।"""
-import os, io, re, csv, hashlib, datetime, requests, urllib3
+import os, io, re, csv, time, threading, hashlib, datetime, requests, urllib3
 try:
     from curl_cffi import requests as cffi_requests   # আসল Chrome-এর TLS পরিচয় নকল করতে পারে
 except Exception:                                      # ইনস্টল না থাকলে আগের মতোই চলবে
@@ -41,18 +41,25 @@ UNKNOWN_LABELS = Counter()   # 'দেখুন' পেজের যেসব �
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
               "Accept-Language": "bn,en;q=0.8"}
 def get(url, **kw):
-    """সরকারি সাইটের অসম্পূর্ণ SSL সনদ থাকলে যাচাই ছাড়া আবার চেষ্টা করে; ৪০৩ এলে সাধারণ ব্রাউজার পরিচয়ে আবার চেষ্টা করে।"""
+    """সরকারি সাইটের অসম্পূর্ণ SSL সনদ থাকলে যাচাই ছাড়া আবার চেষ্টা করে; ৪০৩ এলে সাধারণ ব্রাউজার পরিচয়ে আবার চেষ্টা করে।
+    সংযোগ-টাইমআউট/বিচ্ছিন্ন হলে (সরকারি সাইট প্রায়ই সাময়িক সাড়া দেয় না) ৩ বার চেষ্টা করে; সংযোগের অপেক্ষা ১২ সেকেন্ড।"""
+    if isinstance(kw.get("timeout"), (int, float)): kw["timeout"] = (12, kw["timeout"])
     def one(h, **k):
         try:
             return requests.get(url, headers=h, **k)
         except requests.exceptions.SSLError:
             return requests.get(url, headers=h, verify=False, **k)
-    r = one(UA, **kw)
+    for attempt in range(3):
+        try:
+            r = one(UA, **kw); break
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            if attempt == 2: raise
+            time.sleep(2 * (attempt + 1))
     if r.status_code in (403, 406): r = one(BROWSER_UA, **kw)
     if r.status_code in (403, 406, 429) and cffi_requests:
         # 'বট শনাক্ত' ঠেকানো সাইটের জন্য: আসল Chrome ব্রাউজারের মতো পরিচয়ে আবার চেষ্টা
         try:
-            r2 = cffi_requests.get(url, impersonate="chrome", timeout=kw.get("timeout", 45))
+            r2 = cffi_requests.get(url, impersonate="chrome", timeout=45)
             if r2.status_code < 400: return r2
         except Exception: pass
     return r
@@ -276,22 +283,48 @@ def upload_photo(office_id, key, url):
     except Exception as e:
         print("ছবি ব্যর্থ", url, e); return None
 
+_HON = {"মোঃ", "মো", "মোহাঃ", "মোহাম্মদ", "মুহাম্মদ", "জনাব", "বেগম", "ড", "ডঃ", "md", "dr", "মোছাঃ", "মোসাঃ", "মোছা", "মোসা", "সৈয়দ"}
+def name_tokens(n):
+    t = {w for w in re.split(r"[\s.,:;()\-]+", (n or "").lower()) if len(w) >= 2 and w not in _HON}
+    return {re.sub("[ীি]", "ি", re.sub("[ূু]", "ু", re.sub("[শষ]", "স", re.sub("ণ", "ন", w)))) for w in t}
+
 def sync_rows(o, rows, category):
     """একটি অফিসের একটি তালিকা (কর্মকর্তা বা কর্মচারী) ডাটাবেসে মেলায়। change_log-এর নতুন সারির তালিকা ফেরত দেয়।"""
     old = {x["key"]: x for x in api("GET", f"officers?office_id=eq.{o['id']}&category=eq.{category}&select=*&limit=2000")}
-    todo = []
-    for i, row in enumerate(rows, 1):
-        row["pos"] = i
-        row["_k"] = key_of(row["name"], row["designation"], category); ex = old.get(row["_k"]); row["_ex"] = ex
-        row["detail_at"] = ex.get("detail_at") if ex else None
+    todo, log = [], []
+    def bind(row, ex):
+        row["_ex"] = ex; row["detail_at"] = ex.get("detail_at") if ex else None
         if ex:   # বিস্তারিত না আনলে আগের মান ধরে রাখা
             for f in ("cadre_id", "bcs_batch", "join_date"): row[f] = ex.get(f)
             row["extra"] = {**(ex.get("extra") or {}), **(row["extra"] or {})} or None
+    for i, row in enumerate(rows, 1):
+        row["pos"] = i; row["_k"] = key_of(row["name"], row["designation"], category); bind(row, old.get(row["_k"]))
+    # একই পদে ঠিক একজন নতুন + ঠিক একজন বাদ পড়লে = সেই পদে ব্যক্তি/নাম বদলেছে: ৩ দিন দুজনকে না দেখিয়ে সঙ্গে সঙ্গে মেলানো
+    seen0 = {r["_k"] for r in rows}
+    new0 = [r for r in rows if r["_ex"] is None]
+    gone0 = [x for k, x in old.items() if k not in seen0 and x["active"] and not x["locked"]]
+    for r in new0:
+        d = clean(r["designation"] or "")
+        if not d: continue
+        same_new = [n for n in new0 if clean(n["designation"] or "") == d]
+        same_gone = [g for g in gone0 if clean(g.get("designation") or "") == d]
+        if len(same_new) != 1 or len(same_gone) != 1: continue
+        x = same_gone[0]
+        if name_tokens(r["name"]) & name_tokens(x["name"]):          # একই ব্যক্তির নামের বানান/অংশ বদল → জায়গাতেই হালনাগাদ (আইডি, ছবি থাকে)
+            api("PATCH", f"officers?id=eq.{x['id']}", json={"key": r["_k"]})
+            old.pop(x["key"], None); x["key"] = r["_k"]; old[r["_k"]] = x; bind(r, x)
+        else:                                                          # ভিন্ন ব্যক্তি এসেছেন → পুরোনোজন এই অফিস থেকে বাদ (ব্যক্তিগত আইডি/ছবি নতুনজনে যায় না)
+            api("PATCH", f"officers?id=eq.{x['id']}", json={"active": False, "missed_runs": 3})
+            old.pop(x["key"], None)
+            log.append({"office_id": o["id"], "officer_key": x["key"], "action": "deactivate",
+                        "detail": {"name": x["name"], "replaced_by": r["name"], **({"category": "staff"} if category == "staff" else {})}})
+    for row in rows:
+        ex = row["_ex"]
         stale = REFETCH or (not ex) or (not ex.get("detail_at")) or ex["detail_at"][:19] < WEEK_AGO
         if row["_url"] and not (ex and ex["locked"]) and stale and (category == "officer" or STAFF_DETAIL): todo.append(row)
     if todo:
         with ThreadPoolExecutor(3) as tp: list(tp.map(fill_detail, todo))
-    seen, upserts, log = set(), [], []
+    seen, upserts = set(), []
     for row in rows:
         k, ex = row["_k"], row["_ex"]; seen.add(k)
         if ex and ex["locked"]: continue
@@ -379,7 +412,11 @@ def staff_rows(o, base, officer_rows):
     off = {key_of(x["name"], x["designation"]) for x in officer_rows}
     return [x for x in rows if key_of(x["name"], x["designation"]) not in off]
 
+BLOCKED = threading.Event(); _fails = {"n": 0}; _lock = threading.Lock()
+def is_conn_err(e): return isinstance(e, (requests.exceptions.Timeout, requests.exceptions.ConnectionError)) or "timed out" in str(e) or "Max retries" in str(e)
+
 def run_office(o):
+    if BLOCKED.is_set(): return o["name"], False, "SKIPPED: সংযোগ আটকানো, পরে আবার চেষ্টা হবে"
     try:
         base = o["base_url"].rstrip("/")
         r = get(base + PATH, timeout=45)
@@ -394,11 +431,16 @@ def run_office(o):
                 log += sync_rows(o, srows, "staff"); n_staff = len(srows)
         if log: api("POST", "change_log", json=log)
         api("PATCH", f"offices?id=eq.{o['id']}", json={"last_ok": "now()", "last_error": None})
+        with _lock: _fails["n"] = 0
         return o["name"], True, len(rows) + n_staff
     except Exception as e:
+        if is_conn_err(e):
+            with _lock:
+                _fails["n"] += 1
+                if _fails["n"] >= 40: BLOCKED.set()      # টানা ৪০টি অফিসে সংযোগ হয়নি = সার্ভারের আইপি সাময়িক আটকানো; সময় নষ্ট না করে থামি
         try: api("PATCH", f"offices?id=eq.{o['id']}", json={"last_error": str(e)[:300]})
         except Exception: pass
-        return o["name"], False, str(e)[:120]
+        return o["name"], False, ("CONN: " if is_conn_err(e) else "") + str(e)[:120]
 
 def sync_sites():
     with open(os.path.join(os.path.dirname(__file__), "sites.csv"), encoding="utf-8") as f:
@@ -614,13 +656,30 @@ def cleanup_photos():
     except Exception as e:
         print("ছবি পরিষ্কার ব্যর্থ:", str(e)[:200])
 
+def scrape_all(offices, threads):
+    with ThreadPoolExecutor(threads) as ex: return list(ex.map(run_office, offices))
+
 if __name__ == "__main__":
     sync_sites()
     if DISCOVER: discover_offices()
     resolve_from_menu()
     resolve_urls()
-    offices = api("GET", "offices?active=eq.true&base_url=not.is.null&select=id,name,base_url&limit=5000")
-    with ThreadPoolExecutor(8) as ex: res = list(ex.map(run_office, offices))
+    offices = api("GET", "offices?active=eq.true&base_url=not.is.null&select=id,name,base_url,last_ok,last_error&limit=5000")
+    if os.environ.get("STALE_ONLY") == "1":   # দ্বিতীয় (হালকা) রান: শুধু যাদের তথ্য ১২ ঘণ্টার বেশি পুরোনো বা সর্বশেষ চেষ্টা ব্যর্থ
+        cut = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=12)).isoformat()[:19]
+        offices = [o for o in offices if o.get("last_error") or not o.get("last_ok") or o["last_ok"][:19] < cut]
+        print(f"শুধু পুরোনো/ব্যর্থ অফিস: {len(offices)}টি")
+    res = scrape_all(offices, 8)
+    failed = [o for o, r in zip(offices, res) if not r[1] and (r[2].startswith(("CONN:", "SKIPPED")))]
+    wait = int(os.environ.get("RETRY_WAIT", "600"))
+    for n in (1, 2):                              # সংযোগ-ব্যর্থ অফিসগুলো কিছুক্ষণ পর আবার চেষ্টা (সর্বোচ্চ ২ বার)
+        if not failed or wait <= 0: break
+        print(f"সংযোগ ব্যর্থ {len(failed)}টি — {wait * n // 60} মিনিট পর আবার চেষ্টা (চেষ্টা {n})")
+        time.sleep(wait * n); BLOCKED.clear(); _fails["n"] = 0
+        again = scrape_all(failed, 4)
+        for o, r in zip(failed, again):
+            res[offices.index(o)] = r
+        failed = [o for o, r in zip(failed, again) if not r[1] and r[2].startswith(("CONN:", "SKIPPED"))]
     bad = [r for r in res if not r[1]]
     print(f"মোট {len(res)}, সফল {len(res)-len(bad)}, ব্যর্থ {len(bad)}")
     for n, _, e in bad[:50]: print("ব্যর্থ:", n, "-", e)
