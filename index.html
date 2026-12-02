@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6e6e">
+<title>মৎস্য অধিদপ্তর, বাংলাদেশ – কর্মকর্তা ও কর্মচারী ডেটাবেস</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#14201f;--mute:#667876;--line:#e6ebea;--acc:#0b6e6e;--accbg:#e4f2f1}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1415;--card:#111d1e;--ink:#e8f1f0;--mute:#8fa5a3;--line:#1f3032;--acc:#5ec4c2;--accbg:#14302f}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 "Noto Sans Bengali",system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+header{padding:calc(26px + env(safe-area-inset-top)) 0 14px}
+header small{display:block;margin-top:3px;color:var(--acc);font-weight:500;font-size:15px}
+header h1{margin:0;font-size:29px;line-height:1.25;font-weight:700}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;stroke:var(--mute)}
+input{font:inherit;font-size:16px;width:100%;height:48px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0 14px 0 44px;-webkit-appearance:none;appearance:none}
+input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hint{color:var(--mute);font-size:12px;margin:6px 4px 0}
+.crumb{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:14px 0 4px;font-size:14px;color:var(--mute)}
+.crumb a{color:var(--acc);text-decoration:none;font-weight:500}
+.ttl{margin:6px 0 2px;font-size:21px;font-weight:700;line-height:1.35}
+.count{color:var(--mute);font-size:14px;padding:2px 0 6px;min-height:28px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 0}
+.tile{display:flex;flex-direction:column;justify-content:space-between;min-height:104px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:inherit;text-decoration:none}
+.tile:active{background:var(--accbg)}
+.tile b{font-weight:500;font-size:16px;line-height:1.4}
+.tile span{color:var(--acc);font-size:13px;font-weight:500}
+.tile.wide{grid-column:1/-1;min-height:84px}
+.lnk{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.lnk div{min-width:0}.lnk b{font-weight:500;display:block;line-height:1.4}
+.lnk small{color:var(--mute);font-size:13px}
+.lnk svg{flex:none;width:18px;height:18px;stroke:var(--mute)}
+.item{border-bottom:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:10px;padding:14px 0}
+.main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:0;cursor:pointer}
+.n,.d{display:block}
+.av{flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:20px}
+.t{flex:1;min-width:0}
+.n{font-weight:500;font-size:17px;line-height:1.35}
+.e{color:var(--mute);font-size:13px}
+.d{color:var(--acc);font-size:14px;font-weight:500;line-height:1.4}
+.more{display:none;margin:0 0 14px 70px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.item.open .more{display:block}
+.m{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px}
+.m i{color:var(--mute);font-style:normal}
+.m b{font-weight:400;color:var(--mute)}.m span{word-break:break-word}
+.m a{color:var(--acc)}
+.o{color:var(--mute);font-size:13px;margin-top:6px}
+.call{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accbg);display:grid;place-items:center}
+.call svg{width:20px;height:20px;stroke:var(--acc)}
+.wa{flex:none;width:44px;height:44px;border-radius:50%;background:#e3f6ea;display:grid;place-items:center}
+.wa svg{width:22px;height:22px;fill:#1faa53}
+.wai{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e3f6ea;vertical-align:middle;margin-left:8px}
+.wai svg{width:13px;height:13px;fill:#1faa53}
+@media(prefers-color-scheme:dark){.wa,.wai{background:#143324}.wa svg,.wai svg{fill:#4ade80}}
+.msg{padding:48px 0;text-align:center;color:var(--mute)}
+#end{height:1px}
+footer{padding:24px 0 36px;text-align:center;color:var(--mute);font-size:12px}
+footer small{display:block;margin-top:4px;font-size:11px;opacity:.9}
+.br{margin:18px 2px 6px;font-size:15px;color:var(--acc)}
+.ourl{display:block;margin:-4px 0 8px;font-size:13px;color:var(--acc);word-break:break-all}
+.search input{padding-right:92px}
+input[type=search]::-webkit-search-cancel-button{display:none}
+.sclear{position:absolute;right:50px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:24px;line-height:1;cursor:pointer;padding:0}
+.sgo{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:11px;background:var(--acc);display:grid;place-items:center;cursor:pointer;padding:0}
+.search .sgo svg{position:static;transform:none;width:19px;height:19px;stroke:#fff}
+@media(prefers-color-scheme:dark){.search .sgo svg{stroke:#06201f}}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);max-height:min(72vh,540px);overflow-y:auto;z-index:30;-webkit-overflow-scrolling:touch}
+.sug a{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.sug a:last-of-type{border-bottom:0}
+.sug a.on,.sug a:hover{background:var(--accbg)}
+.sug .av{width:42px;height:42px;font-size:17px}
+.sug .n{font-size:15.5px}
+.sug .d{font-size:13px}
+.sug .o{margin-top:1px}
+.sug .st{padding:14px 16px;color:var(--mute);font-size:14px}
+.upd1{font-size:12px;color:var(--mute);margin:-2px 0 8px}
+.olinks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:-4px 0 8px}
+.olinks .ourl{display:inline;margin:0}
+.oloc{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--acc);text-decoration:none;font-weight:500}
+.oloc svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sug .all{display:block;padding:11px 16px;text-align:center;color:var(--acc);font-weight:500;font-size:14px;text-decoration:none;border-top:1px solid var(--line)}
+.tag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:var(--accbg);color:var(--acc);font-size:12px;font-weight:500;vertical-align:middle}
+a.main{text-decoration:none}
+.t .o{display:block;margin-top:2px}
+.rph{display:block;color:var(--mute);font-size:13px}
+.av.oi{border-radius:12px}
+.av.oi svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sug .av.oi svg{width:21px;height:21px}
+.sec{margin:16px 2px 6px;font-size:14px;color:var(--mute);font-weight:500}
+.sug .sec{margin:0;padding:8px 14px 4px;font-size:12px;border-top:1px solid var(--line)}
+.sug .sec:first-child{border-top:0}
+.item.hl{animation:hl 2.6s ease}
+@keyframes hl{0%,55%{background:var(--accbg)}100%{background:transparent}}
+</style>
+</head>
+<body>
+<div class="wrap"><header><h1>মৎস্য অধিদপ্তর, বাংলাদেশ</h1><small>কর্মকর্তা ও কর্মচারী ডেটাবেস</small></header></div>
+<div class="bar"><div class="wrap"><form class="search" id="sf" role="search" autocomplete="off">
+<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<input id="q" type="search" placeholder="নাম, পদবী, দপ্তর, আইডি নং, মোবাইল নং দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
+<button type="button" class="sclear" id="sclear" aria-label="মুছুন" hidden>×</button>
+<button type="submit" class="sgo" aria-label="সার্চ করুন" title="সার্চ করুন"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+<div class="sug" id="sug" role="listbox" hidden></div></form></div></div>
+<main class="wrap"><div id="head"></div><div id="list"></div><div id="end"></div></main>
+<footer>তথ্য সরকারি ওয়েবসাইট থেকে প্রতিদিন স্বয়ংক্রিয়ভাবে হালনাগাদ হয়<small id="upd"></small></footer>
+<script src="config.js"></script>
+<script>
+const {SUPABASE_URL, ANON_KEY} = window.CONFIG || {};
+const H = {apikey: ANON_KEY};
+if (String(ANON_KEY).startsWith("eyJ")) H.Authorization = "Bearer " + ANON_KEY;
+const PAGE = 30;
+const TABS = [
+  {label:"সদর দপ্তর", type:"সদর দপ্তর"},
+  {label:"বিভাগীয় দপ্তর", type:"বিভাগীয় দপ্তর"},
+  {label:"মান নিয়ন্ত্রণ দপ্তরসমূহ", type:"মান নিয়ন্ত্রণ দপ্তরসমূহ"},
+  {label:"মৎস্য প্রশিক্ষণ একাডেমি", type:"মৎস্য প্রশিক্ষণ একাডেমি"},
+  {label:"প্রশিক্ষণ ও ডিপ্লোমা ইনস্টিটিউটসমূহ", type:"প্রশিক্ষণ ও ডিপ্লোমা ইনস্টিটিউটসমূহ"},
+  {label:"সামুদ্রিক মৎস্য দপ্তর", type:"সামুদ্রিক মৎস্য দপ্তর"},
+  {label:"জেলা ও উপজেলা সমূহ", type:"জেলা-উপজেলা ও খামার দপ্তরসমূহ", group:"district"},   // ডেটাবেসের মান আগের মতোই রাখা হয়েছে
+  {label:"মৎস্য খামার সমূহ", type:"মৎস্য খামার সমূহ", group:"district"}
+];
+const EXTRA_LABELS = {office_phone:"অফিস ফোন", intercom:"ইন্টারকম", fax:"ফ্যাক্স"};
+const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+const CALL = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const en = s => String(s).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/[^\d+]/g, "");
+const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>';
+// প্রথম বৈধ মোবাইল নম্বর থেকে হোয়াটসঅ্যাপ লিংক (বাংলাদেশি নম্বর ০১X… → 8801X…)
+function waLink(phone){
+  const t = String(phone || "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/(\d)[\s-]+(?=\d)/g, "$1");
+  let m = t.match(/(?:\+?88)?(01[3-9]\d{8})/);
+  if (m) return "https://wa.me/88" + m[1];
+  m = t.match(/\+(\d{8,15})/);
+  return m ? "https://wa.me/" + m[1] : "";
+}
+const bnDig = s => String(s).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const enDig = s => String(s).replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
+const bn = n => Number(n).toLocaleString("bn-BD");
+const initial = n => [...n.replace(/^(মো\.|মোঃ|ডা\.|ড\.)\s*/, "")][0] || "•";
+const cmp = (a, b) => String(a).localeCompare(String(b), "bn");
+let offices = [], st = {mode:null, offset:0, total:0, busy:false, done:true, token:0}, timer;
+
+const hashOf = o => "#" + Object.entries(o).filter(e => e[1] !== undefined && e[1] !== null && e[1] !== "")
+  .map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&");
+const params = () => new URLSearchParams(location.hash.slice(1));
+
+const fmtDT = iso => { const d = new Date(iso), tz = {timeZone: "Asia/Dhaka"};
+  return d.toLocaleDateString("bn-BD", {...tz, day: "numeric", month: "long", year: "numeric"}) + " এ " + d.toLocaleTimeString("bn-BD", {...tz, hour: "numeric", minute: "2-digit", hour12: true}); };
+async function loadOffices(){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/offices?select=id,name,type,division,district,upazila,base_url,last_ok&active=eq.true&limit=2000`, {headers:H});
+  if (!r.ok) throw 0;
+  offices = await r.json();
+  const ts = offices.map(o => o.last_ok).filter(Boolean).sort();     // একটি অফিসের সাফল্যে নয়, বেশিরভাগ অফিসের তথ্য কখন আনা হয়েছে সেটাই দেখাই
+  const last = ts.length ? ts[Math.floor(ts.length * 0.2)] : "";
+  if (last) $("upd").textContent = "সর্বশেষ আপডেট: " + fmtDT(last);
+}
+
+function crumbs(parts){
+  return `<nav class="crumb" aria-label="পথ"><a href="#">হোমপেজ</a>` +
+    parts.map(p => `<span>›</span>` + (p[1] ? `<a href="${p[1]}">${esc(p[0])}</a>` : `<span>${esc(p[0])}</span>`)).join("") + `</nav>`;
+}
+
+function home(){
+  stopList();
+  $("head").innerHTML = "";
+  $("list").innerHTML = '<div class="tiles">' + TABS.map((t,i) => {
+    const n = offices.filter(o => o.type === t.type).length;
+    return `<a class="tile${i === TABS.length-1 && TABS.length % 2 ? " wide" : ""}" href="${hashOf({t:i})}"><b>${esc(t.label)}</b><span>${n ? bn(n) + " টি দপ্তর" : "শীঘ্রই আসছে"}</span></a>`;
+  }).join("") + "</div>";
+}
+
+function categoryView(ti, g){
+  stopList();
+  const tab = TABS[ti]; if (!tab) return home();
+  const type = tab.label;
+  const all = offices.filter(o => o.type === tab.type);
+  if (all.length === 1) { location.replace(hashOf({t:ti, o:all[0].id})); return; }
+  const f = tab.group, key = o => o[f] || "অন্যান্য";
+  const parts = [[type, g ? hashOf({t:ti}) : null]];
+  let list = all, html = "";
+  if (f && !g){
+    const groups = {}; all.forEach(o => groups[key(o)] = (groups[key(o)] || 0) + 1);
+    html = Object.keys(groups).sort(cmp).map(k => `<a class="lnk" href="${hashOf({t:ti, g:k})}"><div><b>${esc(k)}</b><small>${bn(groups[k])} টি দপ্তর</small></div>${CHEV}</a>`).join("");
+  } else {
+    if (f) { list = all.filter(o => key(o) === g); parts.push([g, null]); }
+    html = list.sort((a,b) => (a.upazila ? 1 : 0) - (b.upazila ? 1 : 0) || cmp(a.upazila || "", b.upazila || "") || cmp(a.name, b.name))
+      .map(o => { const upz = o.upazila && o.name.startsWith("উপজেলা মৎস্য কর্মকর্তার কার্যালয়");   // উপজেলা অফিস: তালিকায় শুধু উপজেলার নাম
+        return `<a class="lnk" href="${hashOf({t:ti, g, o:o.id})}"><div><b>${esc(upz ? o.upazila : o.name)}</b>${o.upazila && !upz ? `<small>${esc(o.upazila)}</small>` : ""}</div>${CHEV}</a>`; }).join("");
+  }
+  $("head").innerHTML = crumbs(parts) + `<h2 class="ttl">${esc(g || type)}</h2>`;
+  $("list").innerHTML = html || '<div class="msg">এই বিভাগে এখনো কোনো দপ্তর যোগ হয়নি।</div>';
+}
+
+function officeView(id, ti, g, hl){
+  const o = offices.find(x => x.id == id); if (!o) return home();
+  const parts = [];
+  if (TABS[ti]){ parts.push([TABS[ti].label, hashOf({t:ti})]); if (g) parts.push([g, hashOf({t:ti, g})]); }
+  const mapQ = [o.name, o.district && !o.name.includes(o.district) ? o.district : "", "বাংলাদেশ"].filter(Boolean).join(", ");
+  const loc = `<a class="oloc" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQ)}" target="_blank" rel="noopener" aria-label="গুগল ম্যাপে লোকেশন দেখুন"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>লোকেশন দেখুন</a>`;
+  $("head").innerHTML = crumbs(parts) + `<h2 class="ttl">${esc(o.name)}</h2><div class="olinks">${o.base_url ? `<a class="ourl" href="${esc(o.base_url)}" target="_blank" rel="noopener">${esc(o.base_url.replace(/^https?:\/\//, ""))}</a>` : ""}${loc}</div><div class="upd1">${o.last_ok ? "এই দপ্তরের তথ্য হালনাগাদ: " + fmtDT(o.last_ok) : "এই দপ্তরের তথ্য এখনো সোর্স ওয়েবসাইট থেকে আনা যায়নি"}</div><div class="count" id="count"></div>`;
+  start({office:id, hl: hl || null});
+}
+
+async function searchView(q){
+  stopList();
+  const my = st.token;
+  $("head").innerHTML = crumbs([["অনুসন্ধান", null]]) + `<h2 class="ttl">অনুসন্ধানের ফল</h2><div class="count" id="count">খোঁজা হচ্ছে…</div>`;
+  $("list").innerHTML = "";
+  try{ await ensureIndex(); }
+  catch(e){ if (my === st.token) start({q}); return; }              // ইনডেক্স না পেলে আগের মতো সার্ভার-সার্চ
+  if (my !== st.token) return;
+  const res = searchRecs(IDX.recs, q), offs = searchOffices(q);
+  st = {mode:{local:true}, results:res, Q:parseQuery(q), shown:0, total:res.length, busy:false, done:false, token:st.token + 1};
+  if (!res.length && !offs.length){
+    $("count").textContent = "";
+    $("list").innerHTML = '<div class="msg">কোনো ফলাফল পাওয়া যায়নি।<br>নামের আরও নির্দিষ্ট অংশ বা বাংলা/ইংরেজি বানান দিয়ে চেষ্টা করুন।</div>';
+    st.done = true; return;
+  }
+  $("count").textContent = `“${q}” — ` + [offs.length ? `${bn(offs.length)} টি দপ্তর` : "", res.length ? `${bn(res.length)} জন` : ""].filter(Boolean).join(" ও ") + " পাওয়া গেছে";
+  $("list").innerHTML = offs.length ? (res.length ? '<h3 class="sec">দপ্তর</h3>' : "") + offs.slice(0, 40).map(officeItem).join("") + (res.length ? '<h3 class="sec">কর্মকর্তা ও কর্মচারী</h3>' : "") : "";
+  if (!res.length){ st.done = true; return; }
+  renderMoreLocal();
+}
+function renderMoreLocal(){
+  const officeById = new Map(offices.map(o => [o.id, o])), part = st.results.slice(st.shown, st.shown + PAGE);
+  $("list").insertAdjacentHTML("beforeend", part.map(r => resultItem(r, officeById.get(r.oid), st.Q)).join(""));
+  st.shown += part.length; st.done = st.shown >= st.results.length;
+}
+function resultItem(r, o, Q){
+  const x = r.x;
+  return `<article class="item"><div class="row"><a class="main" href="${personHref(x)}">${avatar(x)}
+    <span class="t"><span class="n">${esc(x.name)}${nameId(r, Q)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o ? o.name : "")}</span>${x.phone ? `<span class="rph">${esc(x.phone)}</span>` : ""}</span></a>
+    ${x.phone && waLink(x.phone) ? `<a class="wa" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}
+    ${x.phone ? `<a class="call" href="tel:${esc(en(x.phone))}" aria-label="কল করুন">${CALL}</a>` : ""}</div></article>`;
+}
+
+const tidy = v => String(v || "").replace(/[\s।.]+$/, "");
+
+/* ENGINE START — বাংলা/ইংরেজি উচ্চারণভিত্তিক সার্চ ইঞ্জিন (ব্রাউজারে চলে; সার্ভারে অনুরোধ লাগে না) */
+const BN_CONS = {"ক":"k","খ":"k","গ":"j","ঘ":"j","ঙ":"n","চ":"c","ছ":"c","জ":"j","ঝ":"j","ঞ":"n","ট":"t","ঠ":"t","ড":"d","ঢ":"d","ণ":"n","ত":"t","থ":"t","দ":"d","ধ":"d","ন":"n","প":"p","ফ":"p","ব":"b","ভ":"b","ম":"m","য":"j","র":"r","ল":"l","শ":"s","ষ":"s","স":"s","হ":"h","ৎ":"t","ং":"n"};
+const LAT = {b:"b",d:"d",f:"p",g:"j",h:"h",j:"j",k:"k",l:"l",m:"m",n:"n",p:"p",q:"k",r:"r",s:"s",t:"t",v:"b",x:"ks",z:"j"};
+const V_MAP = {"অ":"a","আ":"a","া":"a","ই":"i","ঈ":"i","ি":"i","ী":"i","উ":"u","ঊ":"u","ু":"u","ূ":"u","এ":"e","ে":"e","ঐ":"o","ৈ":"o","ও":"o","ো":"o","ঔ":"o","ৌ":"o"};
+const K_MAP = {"ী":"ি","ঈ":"ই","ূ":"ু","ঊ":"উ","ণ":"ন","ষ":"স","শ":"স","ৎ":"ত","ং":"ঙ","ঁ":"","ঃ":"","\u09bc":"","্":"","\u200c":"","\u200d":""};
+const OPT = new Set(["md","dr","mst","জনাব","বেগম","mr","mrs","ms","begum","janab"]);   // নামের আগের সম্বোধন — না লিখলেও চলবে
+const EN_BN = {
+  director:["পরিচালক"], deputy:["উপ"], assistant:["সহকারী"], senior:["সিনিয়র","জ্যেষ্ঠ"], chief:["প্রধান"], head:["প্রধান","সদর"], headquarters:["সদর"],
+  officer:["কর্মকর্তা","অফিসার"], fisheries:["মৎস্য"], fishery:["মৎস্য"], fish:["মৎস্য","মাছ"], district:["জেলা"], upazila:["উপজেলা"], upazilla:["উপজেলা"], upozila:["উপজেলা"],
+  division:["বিভাগ"], divisional:["বিভাগীয়"], principal:["অধ্যক্ষ","প্রিন্সিপাল"], instructor:["ইন্সট্রাক্টর","ইনস্ট্রাক্টর"], scientific:["বৈজ্ঞানিক"], research:["গবেষণা"],
+  farm:["খামার"], manager:["ব্যবস্থাপক","ম্যানেজার"], training:["প্রশিক্ষণ"], marine:["সামুদ্রিক"], quality:["কোয়ালিটি","মান"], control:["নিয়ন্ত্রণ"], hatchery:["হ্যাচারি"],
+  office:["কার্যালয়","অফিস"], general:["মহাপরিচালক"], dg:["মহাপরিচালক"], diploma:["ডিপ্লোমা"], institute:["ইনস্টিটিউট","ইন্সটিটিউট"], academy:["একাডেমি"],
+  centre:["কেন্দ্র"], center:["কেন্দ্র"], seed:["বীজ"], production:["উৎপাদন"], extension:["সম্প্রসারণ"], survey:["জরিপ"], planning:["পরিকল্পনা"],
+  administration:["প্রশাসন"], admin:["প্রশাসন"], budget:["বাজেট"], finance:["অর্থ"], audit:["অডিট"], statistics:["পরিসংখ্যান"], statistical:["পরিসংখ্যান"],
+  accountant:["হিসাব","হিসাবরক্ষক"], accounts:["হিসাব"], inspector:["পরিদর্শক"], shrimp:["চিংড়ি"], hilsa:["ইলিশ"], inland:["অভ্যন্তরীণ"], legal:["লিগ্যাল"],
+  welfare:["কল্যাণ"], staff:["কর্মচারী","স্টাফ"], employee:["কর্মচারী"], personal:["ব্যক্তিগত"], computer:["কম্পিউটার"], operator:["অপারেটর"], engineer:["প্রকৌশলী"],
+  project:["প্রকল্প"], reserve:["রিজার্ভ"], technologist:["টেকনোলজিস্ট"], cartographer:["কার্টোগ্রাফার"], peon:["পিয়ন"], driver:["ড্রাইভার","চালক"], cook:["বাবুর্চি","কুক"],
+  guard:["নিরাপত্তা","প্রহরী"], typist:["টাইপিস্ট","মুদ্রাক্ষরিক"], cashier:["ক্যাশিয়ার"], store:["ভান্ডার","স্টোর"], clerk:["কেরানি"], helper:["সহায়ক"], field:["ক্ষেত্র","মাঠ"],
+  chittagong:["চট্টগ্রাম"], chattogram:["চট্টগ্রাম"], comilla:["কুমিল্লা"], cumilla:["কুমিল্লা"], barisal:["বরিশাল"], barishal:["বরিশাল"], jessore:["যশোর"], jashore:["যশোর"],
+  bogra:["বগুড়া"], bogura:["বগুড়া"], coxsbazar:["কক্সবাজার"], sylhet:["সিলেট"], dhaka:["ঢাকা"],
+};
+
+function normText(input){
+  let s = String(input || "").normalize("NFC").replace(/[\u200c\u200d]/g, "");
+  s = s.replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d));
+  s = s.toLowerCase();
+  s = s.replace(/মো[সছ]া[ঃ:]|মো[সছ]াম্মত|মোসাম্মৎ/g, "mst ");
+  s = s.replace(/মো[ঃ:]\s*/g, "md ").replace(/মো\.\s*/g, "md ");
+  s = s.replace(/(^|\s)ডা?[.\s]+/g, "$1dr ").replace(/ডঃ\s*/g, "dr ");
+  s = s.replace(/\b(mohd|mohammad|mohammed|muhammad|mohammod|muhammed|mohamad|mohmmad)\b\.?/g, "md").replace(/\bmd\b\.?/g, "md");
+  s = s.replace(/মোহাম্মদ|মুহাম্মদ|মোহাম্মাদ|মুহম্মদ|মোহাম্মেদ|মোহম্মদ|মুহাম্মাদ|মোহাঃ|মুহাঃ|মোহা[ঃ:]?/g, "md");
+  return s;
+}
+const TOK_RE = /[^\p{L}\p{M}\p{N}]+/u;
+const tokenize = s => normText(s).split(TOK_RE).filter(Boolean);
+
+/** বাংলা বানানের ছোট ভেদ (ি/ী, ন/ণ, শ/ষ/স, আব্দুল/আবদুল…) সমান করে */
+function kKey(t){
+  let s = ""; for (const c of t) s += (c in K_MAP) ? K_MAP[c] : c;
+  return s.replace(/(.)\1+/g, "$1");
+}
+/** ব্যঞ্জনের কাঠামো: রহমান / Rahman / rahaman → "rhmn" */
+function skel(word, withV){
+  const ch = Array.from(normText(word).replace(/ঙ্গ/g, "ঙ")); let out = "";
+  for (let i = 0; i < ch.length; i++){
+    const c = ch[i], n = ch[i + 1]; let add = "";
+    if (c >= "\u0980" && c <= "\u09ff"){
+      if (c === "\u09bc") continue;
+      if ((c === "ড" || c === "ঢ") && n === "\u09bc") add = "r";
+      else if (c === "য" && n === "\u09bc") add = "";
+      else add = BN_CONS[c] || (withV ? V_MAP[c] || "" : "");
+    } else if (c >= "a" && c <= "z"){
+      if (c === "c"){ if (n === "h"){ add = "c"; i++; if (ch[i + 1] === "h") i++; } else add = "k"; }
+      else if ("kgdtpbj".includes(c) && n === "h"){ add = c === "g" ? "j" : c; i++; }
+      else if (c === "s" && n === "h"){ add = "s"; i++; }
+      else if (c === "n" && n === "g"){ add = "n"; i++; }
+      else add = LAT[c] || (withV && "aeiou".includes(c) ? c : "");
+    }
+    if (add && out.endsWith(add)) continue;
+    out += add;
+  }
+  return out.replace(/(.)\1+/g, "$1");
+}
+const loose = p => p.replace(/c/g, "s").replace(/[nm](?=[a-z])/g, "");
+const mkTok = t => { const p = skel(t); return {r: t, k: kKey(t), p, s: loose(p), v: skel(t, true)}; };
+const fieldToks = text => tokenize(text).map(mkTok);
+
+function lev(a, b, max){
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++){
+    const cur = [i]; let min = i;
+    for (let j = 1; j <= b.length; j++){
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      cur.push(v); if (v < min) min = v;
+    }
+    if (min > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** একটি প্রশ্ন-শব্দ (a) বনাম একটি তথ্য-শব্দ (f): ০ = মিল নেই, ১ = হুবহু */
+function tokLevel(a, f, fz){
+  if (a.r === f.r) return 1;
+  if (a.k === f.k) return 0.97;
+  if (a.k.length >= 2 && f.k.startsWith(a.k)) return 0.9;
+  if (a.strict) return 0;                        // অভিধানের বাংলা প্রতিশব্দ: শুধু বানানে মিল, উচ্চারণে নয়
+  if (f.p){
+    if (a.p.length >= 2){
+      if (a.p === f.p) return a.v.length >= 3 && a.v === f.v ? 0.85 : 0.75;   // স্বরবর্ণসহ মিললে আরও ওপরে
+      if (f.p.startsWith(a.p)) return 0.6;
+      if (a.s.length >= 2 && f.s.length >= 2){ if (a.s === f.s) return 0.55; if (a.s.length >= 3 && f.s.startsWith(a.s)) return 0.45; }
+    } else if (a.p.length === 1 && a.k.length >= 3 && a.p === f.p) return 0.5;
+  }
+  if (a.k.length >= 3 && f.k.length > a.k.length && f.k.includes(a.k)) return 0.4;
+  if (fz && a.p.length >= 4 && f.p.length >= 4 && a.p[0] === f.p[0] && Math.abs(a.p.length - f.p.length) <= 2){
+    const m = a.p.length >= 8 ? 2 : 1;
+    if (lev(a.p, f.p, m) <= m) return 0.4;
+  }
+  return 0;
+}
+function bestIn(list, alt, fz){
+  let best = 0;
+  for (let i = 0; i < list.length; i++){ const l = tokLevel(alt, list[i], fz); if (l > best){ best = l; if (l === 1) break; } }
+  return best;
+}
+
+function parseQuery(q){
+  const raw = tokenize(q).slice(0, 8);
+  if (!raw.length) return null;
+  const toks = raw.map(t => {
+    const alts = [mkTok(t)];
+    for (const b of (EN_BN[t] || [])) for (const bt of tokenize(b)) alts.push({...mkTok(bt), strict: true});
+    return {t, num: /^\d+$/.test(t), opt: OPT.has(t), alts};
+  });
+  if (toks.every(t => t.opt)) toks.forEach(t => t.opt = false);
+  return {toks, raw: raw.join(" "), key: raw.filter(t => !OPT.has(t)).map(t => kKey(t)).join("")};
+}
+
+const digitsOf = s => String(s || "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/\D/g, "");
+function phoneList(s){
+  const t = String(s || "").replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)).replace(/(\d)[\s-]+(?=\d)/g, "$1");
+  return (t.match(/\d{5,}/g) || []);
+}
+/** সংখ্যার প্রশ্ন: ক্যাডার/পরিচিতি নং, বিসিএস ব্যাচ, মোবাইল নম্বরের শেষ বা মাঝের অংশ */
+function numScore(r, d){
+  const z = d.replace(/^0+/, "");
+  let best = 0;
+  if (r.cad && z && r.cad === z) best = 11;
+  else if (r.cad && d.length >= 4 && r.cad.endsWith(z)) best = 6;
+  if (z && r.bcs && r.bcs === z && d.length >= 2) best = Math.max(best, 4);
+  if (d.length >= 3){
+    for (const p of r.ph){ if (p.endsWith(d)) { best = Math.max(best, 5); break; } if (p.includes(d)) best = Math.max(best, 3.5); }
+  }
+  return best;
+}
+
+/** প্রশ্নে দেওয়া সংখ্যা এই ব্যক্তির পরিচিতি নং (ক্যাডার আইডি)-এর সঙ্গে মিলেছে কি না */
+function cadHit(r, Q){
+  for (const t of Q.toks){
+    if (!t.num) continue;
+    const z = t.t.replace(/^0+/, "");
+    if (r.cad && z && (r.cad === z || (t.t.length >= 4 && r.cad.endsWith(z)))) return true;
+  }
+  return false;
+}
+/** একটি ব্যক্তির স্কোর (০ = বাদ)। allow = কতটি আবশ্যক শব্দ না মিললেও চলবে */
+function scoreRec(r, Q, allow, fz){
+  let total = 0, miss = 0, inName = 0, req = 0;
+  for (const t of Q.toks){
+    let best = 0, nameHit = 0;
+    if (t.num) best = numScore(r, t.t);
+    for (const alt of t.alts){
+      let l = bestIn(r.n, alt, fz); if (l){ if (l * 10 > best) best = l * 10; if (l > nameHit) nameHit = l; }
+      l = bestIn(r.d, alt, fz); if (l * 7 > best) best = l * 7;
+      l = bestIn(r.o, alt, fz); if (l * 5 > best) best = l * 5;
+      l = bestIn(r.b, alt, fz); if (l * 2 > best) best = l * 2;
+    }
+    if (!t.opt) req++;
+    if (best > 0){ total += best; if (nameHit >= 0.55 && !t.opt) inName++; }
+    else if (!t.opt){ if (++miss > allow) return 0; }
+  }
+  if (!total) return 0;
+  if (inName === req && req > 0){
+    total += 12;
+    if (Q.key && r.nk === Q.key) total += 20;
+  }
+  return miss ? total * 0.6 : total;
+}
+
+/** সব মিল, প্রাসঙ্গিকতার ক্রমে সাজানো।
+ *  প্রথমে বানান/উচ্চারণ-ভিত্তিক মিল; ফল খুব কম (<৮) হলে তবেই বানান-ভুল (এডিট-ডিস্ট্যান্স) সহনশীলতা যোগ হয় — অপ্রাসঙ্গিক ফল কমাতে। */
+function searchRecs(recs, q){
+  const Q = parseQuery(q); if (!Q) return [];
+  const reqN = Q.toks.filter(t => !t.opt).length;
+  const run = (allow, fz) => { const o = []; for (const r of recs){ const s = scoreRec(r, Q, allow, fz); if (s > 0) o.push([s, r]); } return o; };
+  let out = run(0, false);
+  if (out.length < 8) out = run(0, true);
+  if (!out.length && reqN >= 3) out = run(1, true);          // ৩+ শব্দে কিছু না পেলে একটি শব্দ বাদ দিয়ে আংশিক মিল
+  out.sort((a, b) => b[0] - a[0] || a[1].staff - b[1].staff || a[1].pos - b[1].pos || a[1].id - b[1].id);
+  return out.map(a => a[1]);
+}
+/** ডেটা থেকে সার্চ-রেকর্ড বানায় (একবার) */
+function buildRecs(rows, officeById){
+  const offTok = new Map(), recs = [];
+  for (const x of rows){
+    const o = officeById.get(x.office_id); if (!o) continue;
+    let ot = offTok.get(o.id);
+    if (!ot){ ot = fieldToks([o.name, o.upazila, o.district, o.division].filter(Boolean).join(" ")); offTok.set(o.id, ot); }
+    const n = fieldToks(x.name);
+    recs.push({x, id: x.id, oid: o.id, staff: x.category === "staff" ? 1 : 0, pos: x.pos == null ? 99999 : x.pos,
+      n, d: fieldToks(x.designation), o: ot, b: fieldToks(x.branch),
+      nk: tokenize(x.name).filter(t => !OPT.has(t)).map(kKey).join(""),
+      cad: digitsOf(x.cadre_id).replace(/^0+/, ""), bcs: digitsOf(x.bcs_batch).replace(/^0+/, ""), ph: phoneList(x.phone)});
+  }
+  return recs;
+}
+/* ENGINE END */
+/* OFFICE SEARCH START — দপ্তরের নাম দিয়ে সার্চ (ইনডেক্সের মতোই ব্রাউজারে চলে) */
+const GENERIC = new Set(["কার্যালয়","কার্যালয়ের","পরিচালকের","কর্মকর্তার","কর্মকর্তা","মৎস্য","জেলা","উপজেলা","দপ্তর","দপ্তরের","অধিদপ্তর","অফিস","office","officer","fisheries","fishery","district","upazila","upazilla","upozila","of","the"]);
+const BLDG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-2v18"/><path d="M12 9h8v12"/><path d="M8 8h1M8 12h1M8 16h1M16 13h1M16 17h1"/><path d="M3 21h18"/></svg>';
+let OFFC = null;
+const offRecs = () => OFFC || (OFFC = offices.map(o => { const n = fieldToks(o.name);
+  return {o, n, ns: n.filter(t => !GENERIC.has(t.r)), u: fieldToks(o.upazila), d: fieldToks(o.district), v: fieldToks(o.division)}; }));   // ns = নামের বিশেষ শব্দ (সাধারণ শব্দ বাদে) — মানুষের নাম যেন "কর্মকর্তার" এর সাথে ভুলে না মেলে
+function scoreOffice(r, Q, fz){
+  let total = 0, strong = 0, missWeak = 0;
+  for (const t of Q.toks){
+    if (t.num) return 0;                                   // সংখ্যা মানে আইডি/মোবাইল — দপ্তর নয়
+    const weak = GENERIC.has(t.t) || t.opt;
+    let best = 0;
+    for (const alt of t.alts){
+      let l = bestIn(weak ? r.n : r.ns, alt, fz); if (l * 10 > best) best = l * 10;
+      l = bestIn(r.u, alt, fz); if (l * 10 > best) best = l * 10;
+      l = bestIn(r.d, alt, fz); if (l * 8 > best) best = l * 8;
+      l = bestIn(r.v, alt, fz); if (l * 5 > best) best = l * 5;
+    }
+    if (best > 0){ if (weak) total += best * 0.2; else { total += best; strong++; } }
+    else if (!weak) return 0;                              // জায়গার/বিশেষ নামের শব্দ অবশ্যই মিলতে হবে
+    else missWeak++;
+  }
+  if (!total || (!strong && missWeak)) return 0;           // শুধু সাধারণ শব্দ হলে সবগুলো মিলতে হবে
+  return total;
+}
+function searchOffices(q){
+  const Q = parseQuery(q); if (!Q) return [];
+  const run = fz => { const out = []; for (const r of offRecs()){ const s = scoreOffice(r, Q, fz); if (s > 0) out.push([s, r.o]); } return out; };
+  let out = run(false); if (!out.length) out = run(true);
+  out.sort((a, b) => b[0] - a[0] || (a[1].upazila ? 1 : 0) - (b[1].upazila ? 1 : 0) || cmp(a[1].upazila || "", b[1].upazila || "") || cmp(a[1].name, b[1].name));
+  return out.map(a => a[1]);
+}
+function officeHref(o){
+  const ti = TABS.findIndex(t => t.type === o.type), tab = TABS[ti];
+  return hashOf({t: ti >= 0 ? ti : undefined, g: tab && tab.group ? (o[tab.group] || "অন্যান্য") : undefined, o: o.id});
+}
+function officeSub(o){
+  const tab = TABS.find(t => t.type === o.type);
+  const place = [o.upazila, o.district].filter((v, i, a) => v && !o.name.includes(v) && a.indexOf(v) === i).join(", ");
+  return [tab ? tab.label : "", place].filter(Boolean).join(" · ");
+}
+const officeLabel = o => String(o.name || "").replace(/\s+,/g, ",");   // নামে জায়গার নাম আগে থেকেই থাকে (যেমন: …কার্যালয়, কচুয়া, চাঁদপুর)
+function officeItem(o){
+  return `<article class="item"><div class="row"><a class="main" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div>
+    <span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span>${o.base_url ? `<span class="o">${esc(o.base_url.replace(/^https?:\/\//, ""))}</span>` : ""}</span></a></div></article>`;
+}
+/* OFFICE SEARCH END */
+
+
+/* ---------- সার্চ ইনডেক্স: একবার লোড, ব্রাউজারে ক্যাশ; টাইপ করার সময় সার্ভারে অনুরোধ যায় না ---------- */
+const IDX_TTL = 6 * 3600 * 1000, IDX = {recs: null, loading: null};
+const idbOpen = () => new Promise((res, rej) => { const r = indexedDB.open("dof-dir", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbGet(k){ try{ const db = await idbOpen(); return await new Promise(res => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }catch(e){ return null; } }
+async function idbSet(k, v){ try{ const db = await idbOpen(); db.transaction("kv", "readwrite").objectStore("kv").put(v, k); }catch(e){} }
+async function fetchAllPeople(){
+  const base = `${SUPABASE_URL}/rest/v1/officers?select=id,office_id,category,name,designation,phone,photo_path,cadre_id,bcs_batch,branch,pos&active=eq.true&order=id`;
+  const get = (a, b) => fetch(base, {headers: {...H, Range: `${a}-${b}`, Prefer: "count=exact"}});
+  const r0 = await get(0, 999); if (!r0.ok) throw 0;
+  const total = +(r0.headers.get("content-range") || "").split("/")[1] || 0;
+  let rows = await r0.json(), jobs = [];
+  for (let a = 1000; a < total; a += 1000) jobs.push(get(a, a + 999).then(r => { if (!r.ok) throw 0; return r.json(); }));
+  for (const part of await Promise.all(jobs)) rows = rows.concat(part);
+  return rows;
+}
+function ensureIndex(){
+  if (IDX.recs) return Promise.resolve();
+  if (!IDX.loading) IDX.loading = (async () => {
+    await officesP;
+    const officeById = new Map(offices.map(o => [o.id, o]));
+    let c = await idbGet("people");
+    if (!c || Date.now() - c.t > IDX_TTL){
+      try{ c = {t: Date.now(), rows: await fetchAllPeople()}; idbSet("people", c); }
+      catch(e){ if (!c) throw e; }                    // ইন্টারনেট না থাকলে পুরোনো ক্যাশই চলবে
+    }
+    IDX.recs = buildRecs(c.rows, officeById);
+  })().catch(e => { IDX.loading = null; throw e; });
+  return IDX.loading;
+}
+const PHOTO = `${SUPABASE_URL}/storage/v1/object/public/photos`;
+const avatar = x => x.photo_path
+  ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${esc(photoSrc(x.photo_path))}">`
+  : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
+const personHref = x => hashOf({o: x.office_id, hl: x.id});
+const nameId = (r, Q) => Q && r.x.cadre_id && cadHit(r, Q) ? ` (${esc(bnDig(r.x.cadre_id))})` : "";   // আইডি দিয়ে খুঁজলে নামের পর () এ আইডি
+const photoSrc = p => /^https?:/.test(p) ? p : `${PHOTO}/${p}`;
+
+/* ---------- সার্চ বক্স: লাইভ সাজেশন ---------- */
+const qEl = $("q"), sugEl = $("sug"), clrEl = $("sclear");
+let sugTimer, sugIdx = -1, sugSeq = 0;
+const syncClear = () => { clrEl.hidden = !qEl.value; };
+function closeSug(){ sugEl.hidden = true; sugEl.innerHTML = ""; qEl.setAttribute("aria-expanded", "false"); sugIdx = -1; sugSeq++; }
+function openSug(html){ sugEl.innerHTML = html; sugEl.hidden = false; qEl.setAttribute("aria-expanded", "true"); sugIdx = -1; }
+async function updateSug(){
+  const q = qEl.value.trim(), my = ++sugSeq;
+  if ([...q].length < 2){ closeSug(); return; }
+  if (!IDX.recs){ openSug('<div class="st">ডেটা লোড হচ্ছে…</div>'); try{ await ensureIndex(); }catch(e){ if (my === sugSeq) openSug('<div class="st">সাজেশন আনা যায়নি। Enter চাপলে সাধারণ সার্চ হবে।</div>'); return; } }
+  if (my !== sugSeq) return;
+  const all = searchRecs(IDX.recs, q), offs = searchOffices(q), officeById = new Map(offices.map(o => [o.id, o])), Qp = parseQuery(q);
+  const offFirst = !all.length || scoreRec(all[0], Qp, 0, true) < 17;      // কারও নামের সাথে পুরো মিললে মানুষ আগে, নইলে দপ্তর আগে
+  const offShow = offs.slice(0, offFirst ? 3 : 2), list = all.slice(0, 12 - offShow.length);
+  if (!list.length && !offShow.length){ openSug('<div class="st">কোনো মিল পাওয়া যায়নি।</div>'); return; }
+  let n = 0;
+  const mk = (o, i) => `<a role="option" id="sg${i}" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div><span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span></span></a>`;
+  const mp = (r, i) => { const x = r.x, o = officeById.get(r.oid) || {};
+    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; };
+  const secs = offFirst ? [["দপ্তর", offShow, mk], ["কর্মকর্তা ও কর্মচারী", list, mp]] : [["কর্মকর্তা ও কর্মচারী", list, mp], ["দপ্তর", offShow, mk]];
+  const both = list.length && offShow.length;
+  const body = secs.map(([h, arr, f]) => arr.length ? (both ? `<div class="sec">${h}</div>` : "") + arr.map(x => f(x, n++)).join("") : "").join("");
+  const more = all.length > list.length || offs.length > offShow.length;
+  const cnt = [offs.length ? bn(offs.length) + " টি দপ্তর" : "", all.length ? bn(all.length) + " জন" : ""].filter(Boolean).join(" ও ");
+  openSug(body + (more ? `<a class="all" href="${hashOf({q})}">সব ফল দেখুন — ${cnt} ›</a>` : ""));
+}
+qEl.addEventListener("input", () => { syncClear(); clearTimeout(sugTimer); sugTimer = setTimeout(updateSug, 130); });
+qEl.addEventListener("focus", () => { ensureIndex().catch(() => {}); if ([...qEl.value.trim()].length >= 2 && sugEl.hidden) updateSug(); });
+qEl.addEventListener("keydown", e => {
+  const items = [...sugEl.querySelectorAll("a")];
+  if (e.key === "Escape"){ closeSug(); return; }
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length && !sugEl.hidden){
+    e.preventDefault();
+    sugIdx = e.key === "ArrowDown" ? (sugIdx + 1) % items.length : (sugIdx <= 0 ? items.length - 1 : sugIdx - 1);
+    items.forEach((a, i) => a.classList.toggle("on", i === sugIdx));
+    items[sugIdx].scrollIntoView({block: "nearest"}); qEl.setAttribute("aria-activedescendant", items[sugIdx].id || "");
+  } else if (e.key === "Enter" && sugIdx >= 0 && items[sugIdx]){ e.preventDefault(); items[sugIdx].click(); }
+});
+sugEl.addEventListener("mousedown", e => e.preventDefault());         // ক্লিকের সময় ইনপুট ফোকাস না হারায়
+sugEl.addEventListener("click", e => {
+  const a = e.target.closest("a"); if (!a) return;
+  const h = a.getAttribute("href"); closeSug();
+  if (location.hash === h){ e.preventDefault(); route(); }
+});
+clrEl.addEventListener("click", () => { qEl.value = ""; syncClear(); closeSug(); qEl.focus(); if (params().get("q")) location.hash = ""; });
+$("sf").addEventListener("submit", e => {
+  e.preventDefault(); const v = qEl.value.trim(); if (!v) return;
+  closeSug(); qEl.blur();
+  const h = hashOf({q: v}); if (location.hash === h) route(); else location.hash = h;
+});
+document.addEventListener("click", e => { if (!e.target.closest(".search")) closeSug(); });
+
+function item(x, showOffice){
+  const ex = x.extra || {}, dash = "<i>—</i>";
+  const av = x.photo_path
+    ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${esc(photoSrc(x.photo_path))}">`
+    : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
+  const web = ex.web ? (/^(https?:\/\/|www\.)/i.test(ex.web) ? `<a href="${esc(/^www\./i.test(ex.web) ? "https://" + ex.web : ex.web)}" target="_blank" rel="noopener">${esc(ex.web)}</a>` : esc(ex.web)) : "";
+  const staff = x.category === "staff";
+  const rows = [
+    showOffice && staff && ["পদের ধরন", "কর্মচারী"],
+    !staff && ["পরিচিতি নং", x.cadre_id ? esc(bnDig(x.cadre_id)) : dash],
+    !staff && ["বিসিএস ব্যাচ", x.bcs_batch ? esc(x.bcs_batch) : dash],
+    ["মোবাইল", x.phone ? `<a href="tel:${esc(en(x.phone))}">${esc(x.phone)}</a>${waLink(x.phone) ? `<a class="wai" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}` : dash],
+    ["ই-মেইল", x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : dash],
+    !staff && ["যোগদানের তারিখ", x.join_date ? esc(x.join_date) : dash],
+    ex.room && ["কক্ষ নং", esc(ex.room)],
+    web && ["ওয়েব পোর্টাল", web],
+    ...Object.keys(EXTRA_LABELS).filter(k => ex[k]).map(k => [EXTRA_LABELS[k], esc(ex[k])]),
+    ...Object.keys(ex).filter(k => !["web","room","office","office_phone","intercom","fax"].includes(k)).map(k => [esc(k), esc(ex[k])]),
+    x.name_en && ["ইংরেজি নাম", esc(x.name_en)],
+    showOffice && x.offices && ["দপ্তর", esc(x.offices.name)]
+  ].filter(Boolean).map(r => `<b>${r[0]}</b><span>${r[1]}</span>`).join("");
+  return `<article class="item" data-id="${x.id}"><div class="row"><button class="main" aria-expanded="false">${av}
+    <span class="t"><span class="n">${esc(x.name)}</span><span class="d">${esc(tidy(x.designation))}</span></span></button>
+    ${x.phone && waLink(x.phone) ? `<a class="wa" href="${waLink(x.phone)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : ""}
+    ${x.phone ? `<a class="call" href="tel:${esc(en(x.phone))}" aria-label="কল করুন">${CALL}</a>` : ""}</div>
+    <div class="more"><div class="m">${rows}</div></div></article>`;
+}
+
+function start(mode){ st = {mode, offset:0, total:0, busy:false, done:false, token:st.token + 1, lastCat:null}; $("list").innerHTML = ""; if ($("count")) $("count").textContent = "লোড হচ্ছে…"; fetchMore(); }
+function stopList(){ st.token++; st.done = true; }
+
+async function fetchMore(){
+  if (st.busy || st.done) return;
+  if (st.mode && st.mode.local){ renderMoreLocal(); return; }
+  st.busy = true; const my = st.token, m = st.mode;
+  const p = new URLSearchParams({select:"id,name,name_en,branch,category,designation,phone,email,photo_path,join_date,cadre_id,bcs_batch,extra,offices(name)", active:"eq.true", order:"category.asc,pos.nullslast,id"});
+  if (m.office) p.set("office_id", "eq." + m.office);
+  if (m.q){
+    const terms = m.q.replace(/[*,()%]/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6);
+    const cond = t => `or(name.ilike.*${t}*,name_en.ilike.*${t}*,designation.ilike.*${t}*,cadre_id.ilike.*${enDig(t)}*)`;
+    p.set("and", "(" + terms.map(cond).join(",") + ")");
+  }
+  try{
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/officers?${p}`, {headers:{...H, Range:`${st.offset}-${st.offset+PAGE-1}`, Prefer:"count=exact"}});
+    if (!r.ok) throw 0;
+    if (my !== st.token) return;
+    st.total = +(r.headers.get("content-range") || "").split("/")[1] || 0;
+    const rows = await r.json();
+    $("list").insertAdjacentHTML("beforeend", rows.map(x => {
+      let hd = "";
+      if (m.office && x.category === "staff" && st.lastCat !== "staff") { st.lastCat = "staff"; st.lastBranch = null; hd = `<h3 class="br">কর্মচারীবৃন্দ</h3>`; }
+      if (m.office && x.branch && x.branch !== st.lastBranch) { st.lastBranch = x.branch; hd += `<h3 class="br">${esc(x.branch)}</h3>`; }
+      return hd + item(x, !!m.q);
+    }).join(""));
+    st.offset += rows.length; st.done = st.offset >= st.total || !rows.length;
+    $("count").textContent = st.total ? `মোট ${bn(st.total)} জন` : "";
+    if (!st.total) $("list").innerHTML = '<div class="msg">কোনো ফল পাওয়া যায়নি।<br>অন্য শব্দ দিয়ে চেষ্টা করুন।</div>';
+    if (m.hl && !st.hlDone){     // সাজেশন/ফল থেকে এলে ওই ব্যক্তিকে খুলে দেখাই
+      const el = document.querySelector(`.item[data-id="${m.hl}"]`);
+      if (el){ st.hlDone = true; el.classList.add("open", "hl"); const b = el.querySelector(".main"); if (b) b.setAttribute("aria-expanded", "true"); setTimeout(() => el.scrollIntoView({block:"center", behavior:"smooth"}), 60); }
+      else if (!st.done){ st.busy = false; return fetchMore(); }
+    }
+  }catch(e){ if (my === st.token){ st.done = true; $("list").innerHTML = '<div class="msg">তথ্য আনা যায়নি।<br>ইন্টারনেট দেখে পেজ রিলোড করুন।</div>'; } }
+  st.busy = false;
+}
+
+function route(){
+  const p = params(), q = (p.get("q") || "").trim();
+  if (q){ qEl.value = q; syncClear(); searchView(q); window.scrollTo(0, 0); return; }
+  qEl.value = ""; syncClear();
+  const t = p.get("t"), g = p.get("g"), o = p.get("o"), hl = p.get("hl");
+  if (o) officeView(o, t, g, hl);
+  else if (t !== null) categoryView(+t, g);
+  else home();
+  window.scrollTo(0, 0);
+}
+
+$("list").addEventListener("click", e => {
+  const b = e.target.closest(".main"); if (!b) return;
+  const open = b.closest(".item").classList.toggle("open");
+  b.setAttribute("aria-expanded", open);
+});
+document.addEventListener("error", e => {
+  const t = e.target;
+  if (t.tagName === "IMG" && t.classList.contains("av")){
+    const d = document.createElement("div"); d.className = "av"; d.textContent = t.alt; t.replaceWith(d);
+  }
+}, true);
+window.addEventListener("hashchange", () => { closeSug(); route(); });
+new IntersectionObserver(es => { if (es[0].isIntersecting) fetchMore(); }, {rootMargin:"500px"}).observe($("end"));
+const officesP = loadOffices();
+officesP.then(route).catch(() => { $("list").innerHTML = '<div class="msg">তথ্য আনা যায়নি।<br>ইন্টারনেট দেখে পেজ রিলোড করুন।</div>'; });
+</script>
+</body>
+</html>
