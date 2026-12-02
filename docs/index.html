@@ -92,6 +92,12 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 a.main{text-decoration:none}
 .t .o{display:block;margin-top:2px}
 .rph{display:block;color:var(--mute);font-size:13px}
+.av.oi{border-radius:12px}
+.av.oi svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sug .av.oi svg{width:21px;height:21px}
+.sec{margin:16px 2px 6px;font-size:14px;color:var(--mute);font-weight:500}
+.sug .sec{margin:0;padding:8px 14px 4px;font-size:12px;border-top:1px solid var(--line)}
+.sug .sec:first-child{border-top:0}
 .item.hl{animation:hl 2.6s ease}
 @keyframes hl{0%,55%{background:var(--accbg)}100%{background:transparent}}
 </style>
@@ -100,7 +106,7 @@ a.main{text-decoration:none}
 <div class="wrap"><header><h1>মৎস্য অধিদপ্তর, বাংলাদেশ</h1><small>কর্মকর্তা ও কর্মচারী ডেটাবেস</small></header></div>
 <div class="bar"><div class="wrap"><form class="search" id="sf" role="search" autocomplete="off">
 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-<input id="q" type="search" placeholder="নাম, পদবী, আইডি নং, মোবাইল নং দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
+<input id="q" type="search" placeholder="নাম, পদবী, দপ্তর, আইডি নং, মোবাইল নং দিয়ে খুঁজুন" aria-label="খুঁজুন" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list">
 <button type="button" class="sclear" id="sclear" aria-label="মুছুন" hidden>×</button>
 <button type="submit" class="sgo" aria-label="সার্চ করুন" title="সার্চ করুন"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
 <div class="sug" id="sug" role="listbox" hidden></div></form></div></div>
@@ -213,14 +219,16 @@ async function searchView(q){
   try{ await ensureIndex(); }
   catch(e){ if (my === st.token) start({q}); return; }              // ইনডেক্স না পেলে আগের মতো সার্ভার-সার্চ
   if (my !== st.token) return;
-  const res = searchRecs(IDX.recs, q);
+  const res = searchRecs(IDX.recs, q), offs = searchOffices(q);
   st = {mode:{local:true}, results:res, Q:parseQuery(q), shown:0, total:res.length, busy:false, done:false, token:st.token + 1};
-  if (!res.length){
+  if (!res.length && !offs.length){
     $("count").textContent = "";
     $("list").innerHTML = '<div class="msg">কোনো ফলাফল পাওয়া যায়নি।<br>নামের আরও নির্দিষ্ট অংশ বা বাংলা/ইংরেজি বানান দিয়ে চেষ্টা করুন।</div>';
     st.done = true; return;
   }
-  $("count").textContent = `“${q}” — মোট ${bn(res.length)} জন পাওয়া গেছে`;
+  $("count").textContent = `“${q}” — ` + [offs.length ? `${bn(offs.length)} টি দপ্তর` : "", res.length ? `${bn(res.length)} জন` : ""].filter(Boolean).join(" ও ") + " পাওয়া গেছে";
+  $("list").innerHTML = offs.length ? (res.length ? '<h3 class="sec">দপ্তর</h3>' : "") + offs.slice(0, 40).map(officeItem).join("") + (res.length ? '<h3 class="sec">কর্মকর্তা ও কর্মচারী</h3>' : "") : "";
+  if (!res.length){ st.done = true; return; }
   renderMoreLocal();
 }
 function renderMoreLocal(){
@@ -437,6 +445,54 @@ function buildRecs(rows, officeById){
   return recs;
 }
 /* ENGINE END */
+/* OFFICE SEARCH START — দপ্তরের নাম দিয়ে সার্চ (ইনডেক্সের মতোই ব্রাউজারে চলে) */
+const GENERIC = new Set(["কার্যালয়","কার্যালয়ের","পরিচালকের","কর্মকর্তার","কর্মকর্তা","মৎস্য","জেলা","উপজেলা","দপ্তর","দপ্তরের","অধিদপ্তর","অফিস","office","officer","fisheries","fishery","district","upazila","upazilla","upozila","of","the"]);
+const BLDG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-2v18"/><path d="M12 9h8v12"/><path d="M8 8h1M8 12h1M8 16h1M16 13h1M16 17h1"/><path d="M3 21h18"/></svg>';
+let OFFC = null;
+const offRecs = () => OFFC || (OFFC = offices.map(o => { const n = fieldToks(o.name);
+  return {o, n, ns: n.filter(t => !GENERIC.has(t.r)), u: fieldToks(o.upazila), d: fieldToks(o.district), v: fieldToks(o.division)}; }));   // ns = নামের বিশেষ শব্দ (সাধারণ শব্দ বাদে) — মানুষের নাম যেন "কর্মকর্তার" এর সাথে ভুলে না মেলে
+function scoreOffice(r, Q, fz){
+  let total = 0, strong = 0, missWeak = 0;
+  for (const t of Q.toks){
+    if (t.num) return 0;                                   // সংখ্যা মানে আইডি/মোবাইল — দপ্তর নয়
+    const weak = GENERIC.has(t.t) || t.opt;
+    let best = 0;
+    for (const alt of t.alts){
+      let l = bestIn(weak ? r.n : r.ns, alt, fz); if (l * 10 > best) best = l * 10;
+      l = bestIn(r.u, alt, fz); if (l * 10 > best) best = l * 10;
+      l = bestIn(r.d, alt, fz); if (l * 8 > best) best = l * 8;
+      l = bestIn(r.v, alt, fz); if (l * 5 > best) best = l * 5;
+    }
+    if (best > 0){ if (weak) total += best * 0.2; else { total += best; strong++; } }
+    else if (!weak) return 0;                              // জায়গার/বিশেষ নামের শব্দ অবশ্যই মিলতে হবে
+    else missWeak++;
+  }
+  if (!total || (!strong && missWeak)) return 0;           // শুধু সাধারণ শব্দ হলে সবগুলো মিলতে হবে
+  return total;
+}
+function searchOffices(q){
+  const Q = parseQuery(q); if (!Q) return [];
+  const run = fz => { const out = []; for (const r of offRecs()){ const s = scoreOffice(r, Q, fz); if (s > 0) out.push([s, r.o]); } return out; };
+  let out = run(false); if (!out.length) out = run(true);
+  out.sort((a, b) => b[0] - a[0] || (a[1].upazila ? 1 : 0) - (b[1].upazila ? 1 : 0) || cmp(a[1].upazila || "", b[1].upazila || "") || cmp(a[1].name, b[1].name));
+  return out.map(a => a[1]);
+}
+function officeHref(o){
+  const ti = TABS.findIndex(t => t.type === o.type), tab = TABS[ti];
+  return hashOf({t: ti >= 0 ? ti : undefined, g: tab && tab.group ? (o[tab.group] || "অন্যান্য") : undefined, o: o.id});
+}
+function officeSub(o){
+  const tab = TABS.find(t => t.type === o.type);
+  const place = [o.upazila, o.district].filter((v, i, a) => v && !o.name.includes(v) && a.indexOf(v) === i).join(", ");
+  return [tab ? tab.label : "", place].filter(Boolean).join(" · ");
+}
+const officeLabel = o => String(o.name || "").replace(/\s+,/g, ",");   // নামে জায়গার নাম আগে থেকেই থাকে (যেমন: …কার্যালয়, কচুয়া, চাঁদপুর)
+function officeItem(o){
+  return `<article class="item"><div class="row"><a class="main" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div>
+    <span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span>${o.base_url ? `<span class="o">${esc(o.base_url.replace(/^https?:\/\//, ""))}</span>` : ""}</span></a></div></article>`;
+}
+/* OFFICE SEARCH END */
+
 
 /* ---------- সার্চ ইনডেক্স: একবার লোড, ব্রাউজারে ক্যাশ; টাইপ করার সময় সার্ভারে অনুরোধ যায় না ---------- */
 const IDX_TTL = 6 * 3600 * 1000, IDX = {recs: null, loading: null};
@@ -486,11 +542,20 @@ async function updateSug(){
   if ([...q].length < 2){ closeSug(); return; }
   if (!IDX.recs){ openSug('<div class="st">ডেটা লোড হচ্ছে…</div>'); try{ await ensureIndex(); }catch(e){ if (my === sugSeq) openSug('<div class="st">সাজেশন আনা যায়নি। Enter চাপলে সাধারণ সার্চ হবে।</div>'); return; } }
   if (my !== sugSeq) return;
-  const all = searchRecs(IDX.recs, q), list = all.slice(0, 12), officeById = new Map(offices.map(o => [o.id, o])), Qp = parseQuery(q);
-  if (!list.length){ openSug('<div class="st">কোনো মিল পাওয়া যায়নি।</div>'); return; }
-  openSug(list.map((r, i) => { const x = r.x, o = officeById.get(r.oid) || {};
-    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; }).join("")
-    + (all.length > list.length ? `<a class="all" href="${hashOf({q})}">সব ${bn(all.length)} জনের ফল দেখুন ›</a>` : ""));
+  const all = searchRecs(IDX.recs, q), offs = searchOffices(q), officeById = new Map(offices.map(o => [o.id, o])), Qp = parseQuery(q);
+  const offFirst = !all.length || scoreRec(all[0], Qp, 0, true) < 17;      // কারও নামের সাথে পুরো মিললে মানুষ আগে, নইলে দপ্তর আগে
+  const offShow = offs.slice(0, offFirst ? 3 : 2), list = all.slice(0, 12 - offShow.length);
+  if (!list.length && !offShow.length){ openSug('<div class="st">কোনো মিল পাওয়া যায়নি।</div>'); return; }
+  let n = 0;
+  const mk = (o, i) => `<a role="option" id="sg${i}" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div><span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span></span></a>`;
+  const mp = (r, i) => { const x = r.x, o = officeById.get(r.oid) || {};
+    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; };
+  const secs = offFirst ? [["দপ্তর", offShow, mk], ["কর্মকর্তা ও কর্মচারী", list, mp]] : [["কর্মকর্তা ও কর্মচারী", list, mp], ["দপ্তর", offShow, mk]];
+  const both = list.length && offShow.length;
+  const body = secs.map(([h, arr, f]) => arr.length ? (both ? `<div class="sec">${h}</div>` : "") + arr.map(x => f(x, n++)).join("") : "").join("");
+  const more = all.length > list.length || offs.length > offShow.length;
+  const cnt = [offs.length ? bn(offs.length) + " টি দপ্তর" : "", all.length ? bn(all.length) + " জন" : ""].filter(Boolean).join(" ও ");
+  openSug(body + (more ? `<a class="all" href="${hashOf({q})}">সব ফল দেখুন — ${cnt} ›</a>` : ""));
 }
 qEl.addEventListener("input", () => { syncClear(); clearTimeout(sugTimer); sugTimer = setTimeout(updateSug, 130); });
 qEl.addEventListener("focus", () => { ensureIndex().catch(() => {}); if ([...qEl.value.trim()].length >= 2 && sugEl.hidden) updateSug(); });
