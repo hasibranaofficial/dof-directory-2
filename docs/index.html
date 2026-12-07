@@ -248,7 +248,7 @@ function categoryView(ti, g){
   const tab = TABS[ti]; if (!tab) return home();
   const type = tab.label;
   const all = offices.filter(o => o.type === tab.type);
-  if (all.length === 1) { location.replace(hashOf({t:ti, o:all[0].id})); return; }
+  if (all.length === 1) { navReplace(hashOf({t:ti, o:all[0].id})); return; }
   const f = tab.group, key = o => o[f] || "অন্যান্য";
   const parts = [[type, g ? hashOf({t:ti}) : null]];
   let list = all, html = "";
@@ -283,7 +283,7 @@ async function branchTabs(o, ti, g, br){
   const link = b => hashOf({t: TABS[ti] ? ti : undefined, g: TABS[ti] ? g : undefined, o: o.id, b});
   const opt = (label, cnt, b) => `<option value="${esc(link(b))}"${(br || "") === (b || "") ? " selected" : ""}>${esc(label)} (${bn(cnt)})</option>`;
   box.innerHTML = `<label for="bsel">শাখা বেছে নিন</label><select id="bsel">` + opt("সব শাখা", info.total, "") + info.branches.map(([b, c]) => opt(b, c, b)).join("") + (info.staff ? opt("কর্মচারীবৃন্দ", info.staff, STAFF_TAB) : "") + `</select>`;
-  box.querySelector("select").addEventListener("change", e => { location.hash = e.target.value; });
+  box.querySelector("select").addEventListener("change", e => navReplace(e.target.value));
 }
 /* BRANCH TABS END */
 
@@ -661,11 +661,11 @@ sugEl.addEventListener("click", e => {
   const h = a.getAttribute("href"); closeSug();
   if (location.hash === h){ e.preventDefault(); route(); }
 });
-clrEl.addEventListener("click", () => { qEl.value = ""; syncClear(); closeSug(); qEl.focus(); if (params().get("q")) location.hash = ""; });
+clrEl.addEventListener("click", () => { qEl.value = ""; syncClear(); closeSug(); qEl.focus(); if (params().get("q")) goHome(); });
 $("sf").addEventListener("submit", e => {
   e.preventDefault(); const v = qEl.value.trim(); if (!v) return;
   closeSug(); qEl.blur();
-  const h = hashOf({q: v}); if (location.hash === h) route(); else location.hash = h;
+  const h = hashOf({q: v}); if (location.hash === h) route(); else if (params().get("q")) navReplace(h); else location.hash = h;
 });
 document.addEventListener("click", e => { if (!e.target.closest(".search")) closeSug(); });
 
@@ -757,7 +757,36 @@ document.addEventListener("error", e => {
     const d = document.createElement("div"); d.className = "av"; d.textContent = t.alt; t.replaceWith(d);
   }
 }, true);
-window.addEventListener("hashchange", () => { closeSug(); route(); });
+/* BACK START — ব্যাক বাটন: যেকোনো পেজ থেকে ধাপে ধাপে হোমপেজে, হোম থেকে ব্যাক চাপলে বেরিয়ে যাবে */
+let DEPTH = 0, REPL = false;                       // DEPTH = হোম (ভিত্তি) থেকে বর্তমান পেজ কত ধাপ ভেতরে
+function stampHistory(){
+  const s = history.state;
+  if (s && s.app){ DEPTH = s.d; REPL = false; return; }      // আগের কোনো ধাপে ব্যাক/ফরওয়ার্ড
+  if (REPL) REPL = false; else DEPTH += 1;                   // নতুন ধাপ (লিংকে ক্লিক) হলে গভীরতা +১, বদলে ফেললে (replace) একই
+  history.replaceState({app: 1, d: DEPTH}, "", location.href);
+}
+function navReplace(h){                                     // নতুন ইতিহাস-ধাপ না বানিয়ে বর্তমান ধাপটাই বদলায় (সার্চ/শাখা বদলানোর সময়)
+  if (location.hash === h || (h === "#" && !location.hash)){ route(); return; }
+  REPL = true; location.replace(h);
+}
+function goHome(){                                          // হোমে ফেরা = ইতিহাস গুটিয়ে ভিত্তি-ধাপে ফেরা, যেন এরপর ব্যাক চাপলে বেরিয়ে যায়
+  if (DEPTH > 0) history.go(-DEPTH);
+  else if (location.hash && location.hash !== "#") navReplace("#");
+  else route();
+}
+(function initHistory(){
+  const s = history.state; if (s && s.app){ DEPTH = s.d; return; }          // রিফ্রেশ করলে আগের অবস্থাই থাকে
+  const h = location.hash, base = location.pathname + location.search;
+  if (h && h !== "#"){                                                      // সরাসরি ভেতরের লিংকে ঢুকলে নিচে হোম বসিয়ে দেওয়া হয়
+    history.replaceState({app: 1, d: 0}, "", base); history.pushState({app: 1, d: 1}, "", base + h); DEPTH = 1;
+  } else { history.replaceState({app: 1, d: 0}, "", base + h); DEPTH = 0; }
+})();
+document.addEventListener("click", e => {                   // হেডারের শিরোনাম ও "হোমপেজ" লিংক
+  const a = e.target.closest && e.target.closest('a[href="#"]'); if (!a || e.defaultPrevented) return;
+  e.preventDefault(); goHome();
+});
+/* BACK END */
+window.addEventListener("hashchange", () => { stampHistory(); closeSug(); route(); });
 new IntersectionObserver(es => { if (es[0].isIntersecting) fetchMore(); }, {rootMargin:"500px"}).observe($("end"));
 const officesP = loadOffices();
 officesP.then(route).catch(() => { $("list").innerHTML = '<div class="msg">তথ্য আনা যায়নি।<br>ইন্টারনেট দেখে পেজ রিলোড করুন।</div>'; });
