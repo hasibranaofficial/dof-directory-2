@@ -1,10 +1,15 @@
 name: দৈনিক আপডেট
 on:
   schedule:
-    - cron: "30 20 * * *"   # প্রতিদিন ভোর ২:৩০ (বাংলাদেশ সময়) — সব অফিস
-    - cron: "30 2 * * *"    # সকাল ৮:৩০ — দ্বিতীয় হালকা রান: শুধু যেগুলো ব্যর্থ বা ১২ ঘণ্টার বেশি পুরোনো
+    - cron: "50 19 * * *"   # প্রতিদিন রাত ১:৫০ (বাংলাদেশ সময়) — সব অফিস। GitHub সাধারণত কিছুটা দেরিতে শুরু করে, তাই ২টার একটু আগে
+    - cron: "30 22 * * *"   # ভোর ৪:৩০ — হালকা রান (নিরাপত্তা জাল): শুধু যেগুলো ব্যর্থ বা ১২ ঘণ্টার বেশি পুরোনো; রাতের রান বাদ পড়লে এটি পুরোটা করে দেবে
     - cron: "0 21 * * 5"    # শুক্রবার রাত — সব ছবি নতুন করে
   workflow_dispatch:
+    inputs:
+      refetch:
+        description: "সবার 'দেখুন' পেজ নতুন করে আনুন (বিসিএস ব্যাচসহ)"
+        type: boolean
+        default: false
 concurrency:
   group: scraper
   cancel-in-progress: false   # একটি রান চলার সময় আরেকটি শুরু হলে অপেক্ষা করবে, গোলমাল হবে না
@@ -22,4 +27,5 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           FULL_PHOTOS: ${{ github.event.schedule == '0 21 * * 5' && '1' || '0' }}
-          STALE_ONLY: ${{ github.event.schedule == '30 2 * * *' && '1' || '0' }}
+          STALE_ONLY: ${{ github.event.schedule == '30 22 * * *' && '1' || '0' }}
+          REFETCH_DETAIL: ${{ github.event.inputs.refetch == 'true' && '1' || '0' }}
