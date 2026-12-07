@@ -36,6 +36,7 @@ CARD = re.compile(r"officer|member|staff|profile|card", re.I)
 NOW = datetime.datetime.now(datetime.timezone.utc)
 WEEK_AGO = (NOW - datetime.timedelta(days=7)).isoformat()[:19]
 DEBUG_LEFT = [3]   # প্রথম ৩টি 'দেখুন' পেজের লেবেল লগে ছাপা হবে
+DSTAT = Counter(); NOBCS_LEFT = [12]   # দেখুন পেজ আনার হিসাব; ক্যাডার আইডি আছে অথচ ব্যাচ নেই এমন প্রথম ১২ জনের পেজের লেবেল লগে ছাপা হবে
 UNKNOWN_LABELS = Counter()   # 'দেখুন' পেজের যেসব লেবেল চেনা যায়নি (শেষে লগে ছাপা হয়)
 
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -73,15 +74,21 @@ def api(method, path, **kw):
 
 def clean(t): return re.sub(r"\s+", " ", t or "").strip()
 
+BCS_MIN, BCS_MAX = 12, 50      # মৎস্য ক্যাডারে কর্মরত কর্মকর্তাদের বাস্তবসম্মত ব্যাচ; এর বাইরের মান (যেমন ১, ২, ১০০) সাইটের ভুল/ডিফল্ট ধরে বাদ
+BADBATCH = Counter()
+
 def clean_batch(v):
-    """'১৭তম', '১৭ তম ব্যাচ' ইত্যাদি থেকে শুধু সংখ্যা রাখে (ছোট মানের ক্ষেত্রে)।
-    সাইটে ফাঁকা ঘরে বসানো 'NaN', '০', '-' ইত্যাদি আসল ব্যাচ নয় — এগুলো ফাঁকা (None) ধরা হয়।"""
+    """'১৭তম', '১৭ তম ব্যাচ' ইত্যাদি থেকে শুধু সংখ্যা রাখে।
+    'NaN', '০', '-' বা সংখ্যাহীন লেখা এবং ১২–৫০ এর বাইরের মান আসল ব্যাচ নয় — এগুলো ফাঁকা (None) ধরা হয়।"""
     v = clean(v)
     if not v or v.lower() in ("nan", "null", "none", "n/a", "na", "-", "—"): return None
     m = re.search(r"[০-৯0-9]+", v)
-    if m and len(v) <= 25:
-        return None if int(m.group().translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789"))) == 0 else m.group()
-    return v
+    if not m or len(v) > 25: return None
+    n = int(m.group().translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")))
+    if n == 0: return None
+    if not (BCS_MIN <= n <= BCS_MAX):
+        BADBATCH[m.group()] += 1; return None
+    return m.group().translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))   # সব ব্যাচ বাংলা অঙ্কে, একই ধাঁচে
 
 def label_of(tr):
     c = tr.find(["th", "td"])
@@ -99,7 +106,7 @@ def field_of(l):
     if "যোগদান" in l: return "join_date"
     if "ব্যাচ" in n or "batch" in low: return "bcs_batch"
     if ("বিসিএস" in n or "bcs" in low) and "ক্যাডার" not in n: return "bcs_batch"
-    if "ক্যাডার" in n or "cadre" in low: return "cadre_id"
+    if "ক্যাডার" in n or "cadre" in low or "পরিচিতি" in n: return "cadre_id"
     if "বিসিএস" in n or "bcs" in low: return "bcs_batch"
     if "কক্ষ" in l: return "room"
     if "ওয়েব" in l: return "web"
@@ -223,7 +230,9 @@ def parse_detail(html):
         if not label or not val: continue
         labels.append(label)
         f = field_of(label)
-        if f == "bcs_batch": res.setdefault(f, clean_batch(val))
+        if f == "bcs_batch":
+            b = clean_batch(val)
+            if b and not res.get("bcs_batch"): res["bcs_batch"] = b
         elif f in ("name", "designation", "phone", "name_en", "join_date", "cadre_id"):
             res.setdefault(f, val)
         elif f == "email": res.setdefault("email", val.replace(" ", ""))
@@ -246,6 +255,12 @@ def fill_detail(row):
             print("সতর্কতা: নাম মেলেনি", row["name"], "|", d["name"]); return
         for f in ("cadre_id", "bcs_batch", "join_date"):
             if d.get(f): row[f] = d[f]
+        DSTAT["পেজ আনা"] += 1
+        if d.get("bcs_batch") or row.get("bcs_batch"): DSTAT["ব্যাচ আছে"] += 1
+        elif d.get("cadre_id") or row.get("cadre_id"):
+            DSTAT["ক্যাডার আইডি আছে, ব্যাচ নেই"] += 1
+            if NOBCS_LEFT[0] > 0:
+                NOBCS_LEFT[0] -= 1; print("ব্যাচ পাওয়া যায়নি:", row["name"], row.get("_url"), "| পেজের লেবেল:", d.get("_labels"))
         for f in ("designation", "phone", "email", "name_en"):
             if not row[f] and d.get(f): row[f] = d[f]
         if d["extra"]: row["extra"] = {**(row["extra"] or {}), **d["extra"]}
@@ -320,7 +335,7 @@ def sync_rows(o, rows, category):
                         "detail": {"name": x["name"], "replaced_by": r["name"], **({"category": "staff"} if category == "staff" else {})}})
     for row in rows:
         ex = row["_ex"]
-        stale = REFETCH or (not ex) or (not ex.get("detail_at")) or ex["detail_at"][:19] < WEEK_AGO
+        stale = REFETCH or (not ex) or (not ex.get("detail_at")) or ex["detail_at"][:19] < WEEK_AGO or (category == "officer" and ex.get("cadre_id") and not ex.get("bcs_batch"))
         if row["_url"] and not (ex and ex["locked"]) and stale and (category == "officer" or STAFF_DETAIL): todo.append(row)
     if todo:
         with ThreadPoolExecutor(3) as tp: list(tp.map(fill_detail, todo))
@@ -685,3 +700,5 @@ if __name__ == "__main__":
     for n, _, e in bad[:50]: print("ব্যর্থ:", n, "-", e)
     cleanup_photos()
     if UNKNOWN_LABELS: print("'দেখুন' পেজের অচেনা লেবেল (শীর্ষ ৪০):", UNKNOWN_LABELS.most_common(40))
+    if DSTAT: print("'দেখুন' পেজের হিসাব:", dict(DSTAT))
+    if BADBATCH: print("অবাস্তব বিসিএস ব্যাচ (বাদ দেওয়া হয়েছে):", dict(BADBATCH))
