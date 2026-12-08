@@ -91,11 +91,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .tag{display:inline-block;margin-left:6px;padding:0 8px;border-radius:99px;background:var(--accbg);color:var(--acc);font-size:12px;font-weight:500;vertical-align:middle}
 a.main{text-decoration:none}
 .t .o{display:block;margin-top:2px}
-.rph{display:block;color:var(--mute);font-size:13px;line-height:1.45}
-.rph small{font-size:12px}
-.cid{font-weight:400;color:var(--mute);font-size:15px}
-mark.m{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
-@media(prefers-color-scheme:dark){mark.m{background:rgba(255,205,60,.32)}}
+.rph{display:block;color:var(--mute);font-size:13px}
 header h1 a.hlink{color:inherit;text-decoration:none}
 .pe{display:block;margin:3px 0}
 .pl{color:var(--mute);font-size:13px;margin-left:8px}
@@ -198,8 +194,6 @@ function phoneBtns(raw){
     return (p.wa ? `<a class="wa" href="${esc(p.wa)}" target="_blank" rel="noopener" aria-label="হোয়াটসঅ্যাপে মেসেজ করুন">${WA}</a>` : "") + `<a class="call" href="tel:${esc(p.tel)}" aria-label="কল করুন">${CALL}</a>`; }
   return `<button type="button" class="call phm" data-ph="${esc(raw)}" aria-label="${bn(P.length)}টি নম্বর — বেছে নিন">${CALL}</button>`;
 }
-const phoneLines = (raw, Q) => { if (!raw) return ""; const P = parsePhones(raw);   // ফলাফলে প্রতিটি নম্বর আলাদা লাইনে, পাশে অতিরিক্ত তথ্যসহ (ক্লিক হয় না; কল/হোয়াটসঅ্যাপ ডানের বাটনে)
-  return P.length ? P.map(p => `<span class="rph">${hlNum(p.disp, Q, "ph")}${p.label ? ` <small>(${hlText(p.label, Q)})</small>` : ""}</span>`).join("") : `<span class="rph">${hlText(raw, Q)}</span>`; };
 function closePhSheet(){ const el = $("phsheet"); if (el) el.hidden = true; }
 function openPhSheet(raw){
   let el = $("phsheet"); if (!el){ el = document.createElement("div"); el.id = "phsheet"; document.body.appendChild(el); }
@@ -320,7 +314,7 @@ async function searchView(q){
     st.done = true; return;
   }
   $("count").textContent = `“${q}” — ` + [offs.length ? `${bn(offs.length)} টি দপ্তর` : "", res.length ? `${bn(res.length)} জন` : ""].filter(Boolean).join(" ও ") + " পাওয়া গেছে";
-  $("list").innerHTML = offs.length ? (res.length ? '<h3 class="sec">দপ্তর</h3>' : "") + offs.slice(0, 40).map(o => officeItem(o, st.Q)).join("") + (res.length ? '<h3 class="sec">কর্মকর্তা ও কর্মচারী</h3>' : "") : "";
+  $("list").innerHTML = offs.length ? (res.length ? '<h3 class="sec">দপ্তর</h3>' : "") + offs.slice(0, 40).map(officeItem).join("") + (res.length ? '<h3 class="sec">কর্মকর্তা ও কর্মচারী</h3>' : "") : "";
   if (!res.length){ st.done = true; return; }
   renderMoreLocal();
 }
@@ -332,7 +326,7 @@ function renderMoreLocal(){
 function resultItem(r, o, Q){
   const x = r.x;
   return `<article class="item"><div class="row"><a class="main" href="${personHref(x)}">${avatar(x)}
-    <span class="t"><span class="n">${hlText(x.name, Q)}${nameId(r, Q)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span>${x.bcs_batch ? `<span class="rph">বিসিএস ব্যাচ: ${hlNum(x.bcs_batch, Q, "bcs")}</span>` : ""}<span class="d">${hlText(tidy(x.designation), Q)}</span><span class="o">${hlText(o ? o.name : "", Q)}${x.branch ? ` · ${hlText(x.branch, Q)}` : ""}</span>${phoneLines(x.phone, Q)}</span></a>
+    <span class="t"><span class="n">${esc(x.name)}${nameId(r, Q)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o ? o.name : "")}</span>${x.phone ? `<span class="rph">${esc(x.phone)}</span>` : ""}</span></a>
     ${phoneBtns(x.phone)}</div></article>`;
 }
 
@@ -579,48 +573,11 @@ function officeSub(o){
   return [tab ? tab.label : "", place].filter(Boolean).join(" · ");
 }
 const officeLabel = o => String(o.name || "").replace(/\s+,/g, ",");   // নামে জায়গার নাম আগে থেকেই থাকে (যেমন: …কার্যালয়, কচুয়া, চাঁদপুর)
-function officeItem(o, Q){
+function officeItem(o){
   return `<article class="item"><div class="row"><a class="main" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div>
-    <span class="t"><span class="n">${hlText(officeLabel(o), Q)}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span>${o.base_url ? `<span class="o">${esc(o.base_url.replace(/^https?:\/\//, ""))}</span>` : ""}</span></a></div></article>`;
+    <span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span>${o.base_url ? `<span class="o">${esc(o.base_url.replace(/^https?:\/\//, ""))}</span>` : ""}</span></a></div></article>`;
 }
 /* OFFICE SEARCH END */
-/* HIGHLIGHT START — যে শব্দ/সংখ্যা দিয়ে সার্চ হয়েছে ফলাফলে তা হাইলাইট */
-function hlText(text, Q){
-  const src = String(text ?? ""); if (!Q || !src) return esc(src);
-  const toks = Q.toks.filter(t => !t.num && !t.opt); if (!toks.length) return esc(src);
-  let out = "", last = 0, m; const re = /[\p{L}\p{M}\p{N}]+/gu;
-  while ((m = re.exec(src))){
-    const ft = fieldToks(m[0]); if (!ft.length) continue;
-    /* ০.৭+ = হুবহু / বানান-ভেদ / শুরুর অংশ / উচ্চারণ-সমান; দুর্বল মিল (যেমন করিম ≈ কর্মকর্তা) হাইলাইট হয় না */
-    let hit = false;
-    for (const t of toks){ for (const alt of t.alts){ if (bestIn(ft, alt, false) >= 0.7){ hit = true; break; } } if (hit) break; }
-    if (hit){ out += esc(src.slice(last, m.index)) + '<mark class="m">' + esc(m[0]) + "</mark>"; last = m.index + m[0].length; }
-  }
-  return out + esc(src.slice(last));
-}
-function hlNum(text, Q, kind){                       // kind: cad = পরিচিতি নং, bcs = ব্যাচ, ph = মোবাইল
-  const src = String(text ?? ""); if (!Q || !src) return esc(src);
-  const nums = Q.toks.filter(t => t.num).map(t => t.t); if (!nums.length) return esc(src);
-  const ascii = src.replace(/[০-৯]/g, d => "০১২৩৪৫৬৭৮৯".indexOf(d)), map = []; let ds = "";
-  for (let i = 0; i < ascii.length; i++) if (/\d/.test(ascii[i])){ map.push(i); ds += ascii[i]; }
-  const zs = ds.replace(/^0+/, ""), spans = [];
-  for (const d of nums){
-    const z = d.replace(/^0+/, ""); if (!z) continue;
-    if (kind === "bcs"){ if (d.length >= 2 && zs === z) spans.push([0, src.length]); continue; }
-    let idx = -1;
-    if (kind === "cad"){ if (zs === z || (d.length >= 4 && zs.endsWith(z))) idx = ds.length - z.length; }
-    else if (d.length >= 3) idx = ds.indexOf(d);
-    const len = kind === "cad" ? z.length : d.length;
-    if (idx >= 0 && idx + len <= ds.length) spans.push([map[idx], map[idx + len - 1] + 1]);
-  }
-  if (!spans.length) return esc(src);
-  spans.sort((a, b) => a[0] - b[0]);
-  let out = "", pos = 0;
-  for (const [a, b] of spans){ if (a < pos) continue; out += esc(src.slice(pos, a)) + '<mark class="m">' + esc(src.slice(a, b)) + "</mark>"; pos = b; }
-  return out + esc(src.slice(pos));
-}
-/* HIGHLIGHT END */
-
 
 
 /* ---------- সার্চ ইনডেক্স: একবার লোড, ব্রাউজারে ক্যাশ; টাইপ করার সময় সার্ভারে অনুরোধ যায় না ---------- */
@@ -657,7 +614,7 @@ const avatar = x => x.photo_path
   ? `<img class="av" loading="lazy" alt="${esc(initial(x.name))}" src="${esc(photoSrc(x.photo_path))}">`
   : `<div class="av" aria-hidden="true">${esc(initial(x.name))}</div>`;
 const personHref = x => hashOf({o: x.office_id, hl: x.id});
-const nameId = (r, Q) => r.x.cadre_id ? ` <span class="cid">(${hlNum(bnDig(r.x.cadre_id), Q, "cad")})</span>` : "";   // সার্চ ফলাফলে নামের পাশে সবসময় () এ পরিচিতি নং
+const nameId = (r, Q) => Q && r.x.cadre_id && cadHit(r, Q) ? ` (${esc(bnDig(r.x.cadre_id))})` : "";   // আইডি দিয়ে খুঁজলে নামের পর () এ আইডি
 const photoSrc = p => /^https?:/.test(p) ? p : `${PHOTO}/${p}`;
 
 /* ---------- সার্চ বক্স: লাইভ সাজেশন ---------- */
@@ -676,9 +633,9 @@ async function updateSug(){
   const offShow = offs.slice(0, offFirst ? 3 : 2), list = all.slice(0, 12 - offShow.length);
   if (!list.length && !offShow.length){ openSug('<div class="st">কোনো মিল পাওয়া যায়নি।</div>'); return; }
   let n = 0;
-  const mk = (o, i) => `<a role="option" id="sg${i}" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div><span class="t"><span class="n">${hlText(officeLabel(o), Qp)}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span></span></a>`;
+  const mk = (o, i) => `<a role="option" id="sg${i}" href="${officeHref(o)}"><div class="av oi" aria-hidden="true">${BLDG}</div><span class="t"><span class="n">${esc(officeLabel(o))}<span class="tag">দপ্তর</span></span><span class="d">${esc(officeSub(o))}</span></span></a>`;
   const mp = (r, i) => { const x = r.x, o = officeById.get(r.oid) || {};
-    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${hlText(x.name, Qp)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${hlText(tidy(x.designation), Qp)}</span><span class="o">${hlText(o.name || "", Qp)}</span></span></a>`; };
+    return `<a role="option" id="sg${i}" href="${personHref(x)}">${avatar(x)}<span class="t"><span class="n">${esc(x.name)}${nameId(r, Qp)}${r.staff ? '<span class="tag">কর্মচারী</span>' : ""}</span><span class="d">${esc(tidy(x.designation))}</span><span class="o">${esc(o.name || "")}</span></span></a>`; };
   const secs = offFirst ? [["দপ্তর", offShow, mk], ["কর্মকর্তা ও কর্মচারী", list, mp]] : [["কর্মকর্তা ও কর্মচারী", list, mp], ["দপ্তর", offShow, mk]];
   const both = list.length && offShow.length;
   const body = secs.map(([h, arr, f]) => arr.length ? (both ? `<div class="sec">${h}</div>` : "") + arr.map(x => f(x, n++)).join("") : "").join("");
